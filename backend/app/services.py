@@ -5,8 +5,8 @@ from typing import Optional
 import pandas as pd
 
 from .ml.anomaly import detect_anomalies
-from .ml.categorizer import (CONFIDENCE_THRESHOLD, RULES, SOURCE_WEIGHTS, Categorizer, cv_accuracy,
-                             rule_category)
+from .ml.categorizer import (CONFIDENCE_THRESHOLD, RULES, SOURCE_WEIGHTS, TRANSFERS, Categorizer, cv_accuracy,
+                             normalise_category, rule_category)
 from .ml.forecast import forecast_month
 from .ml.insights import driver_insights
 from .ml.whatif import recommend, remaining_by_category, what_if
@@ -44,10 +44,13 @@ def import_dataframe(conn: sqlite3.Connection, user_id: int, df: pd.DataFrame, r
         clear_transactions(conn, user_id)
     records = []
     for r in df.itertuples(index=False):
+        given = normalise_category(r.category) if isinstance(r.category, str) and r.category.strip() else None
         if r.kind == "income":
-            cat, src = "Income", "rule"
-        elif isinstance(r.category, str) and r.category.strip():
-            cat, src = r.category.strip().title(), "imported"
+            # Money arriving from your own savings is a transfer, not income.
+            moved = TRANSFERS in (given, rule_category(r.description))
+            cat, src = TRANSFERS if moved else "Income", "rule"
+        elif given:
+            cat, src = given, "imported"
         else:
             rc = rule_category(r.description)
             cat, src = (rc, "rule") if rc else (None, None)
@@ -86,7 +89,7 @@ def recategorize(conn: sqlite3.Connection, user_id: int) -> dict:
 
 
 def correct_category(conn: sqlite3.Connection, user_id: int, txn_id: int, category: str) -> Optional[dict]:
-    category = category.strip().title()
+    category = normalise_category(category)
     cur = conn.execute("UPDATE transactions SET category = ?, category_source = 'user', confidence = 1.0 "
                        "WHERE id = ? AND user_id = ? AND kind = 'expense'", (category, txn_id, user_id))
     if cur.rowcount == 0:
@@ -106,6 +109,16 @@ def ml_status(conn: sqlite3.Connection, user_id: int) -> dict:
 
 
 # ---------- dashboard ----------
+def _spending(df: pd.DataFrame) -> pd.DataFrame:
+    """Money actually spent: expense rows other than transfers."""
+    return df[(df["kind"] == "expense") & (df["category"] != TRANSFERS)].copy()
+
+
+def _transfers_in_month(df: pd.DataFrame, month: str) -> float:
+    moved = df[(df["kind"] == "expense") & (df["category"] == TRANSFERS)]
+    return round(float(moved[moved["date"].dt.strftime("%Y-%m") == month]["amount"].sum()), 2)
+
+
 def _month_totals(exp: pd.DataFrame) -> list:
     g = exp.groupby(exp["date"].dt.strftime("%Y-%m"))["amount"].sum()
     return [{"month": m, "spent": round(float(v), 2)} for m, v in g.items()]
@@ -136,10 +149,10 @@ def build_dashboard(conn: sqlite3.Connection, user_id: int) -> dict:
     df = load_df(conn, user_id)
     if df.empty:
         return {"empty": True}
-    exp = df[df["kind"] == "expense"].copy()
-    inc = df[df["kind"] == "income"].copy()
-    if exp.empty:
+    if not (df["kind"] == "expense").any():
         return {"empty": True}
+    exp = _spending(df)
+    inc = df[(df["kind"] == "income") & (df["category"] != TRANSFERS)].copy()
 
     as_of = df["date"].max()
     saved_budget = get_budget(conn, user_id)
@@ -159,6 +172,7 @@ def build_dashboard(conn: sqlite3.Connection, user_id: int) -> dict:
         "forecast": fc,
         "monthly_totals": _month_totals(exp),
         "monthly_income": _income_totals(inc),
+        "transfers_this_month": _transfers_in_month(df, month),
         "category_this_month": _category_breakdown(exp, month),
         "category_prev_month": _category_breakdown(exp, prev_month),
         "expected_remaining_by_category": {k: round(v, 2) for k, v in remaining.items()},
@@ -171,9 +185,9 @@ def build_dashboard(conn: sqlite3.Connection, user_id: int) -> dict:
 
 def run_what_if(conn: sqlite3.Connection, user_id: int, cuts: dict) -> Optional[dict]:
     df = load_df(conn, user_id)
-    exp = df[df["kind"] == "expense"]
-    if exp.empty:
+    if not (df["kind"] == "expense").any():
         return None
+    exp = _spending(df)
     as_of = df["date"].max()
     budget = get_budget(conn, user_id) or _default_budget(exp, as_of)
     fc = forecast_month(exp, as_of, budget)

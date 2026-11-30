@@ -14,8 +14,16 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold, cross_val_score
 from sklearn.pipeline import Pipeline
 
+# Money moved between your own accounts, or into savings and investments. It is not counted as spending.
+TRANSFERS = "Transfers"
+TRANSFER_NAMES = {"transfer", "transfers", "transfer-out", "transfer-in", "account transfer", "self transfer",
+                  "savings", "saving", "investment", "investments"}
+
 # Order matters: the first matching category wins.
 RULES = {
+    TRANSFERS: ["mutual fund", "sip", "recurring deposit", "fixed deposit", "self transfer", "own account",
+                "to savings", "savings account", "esavings", "save the change", "ppf", "zerodha", "groww",
+                "trading212", "credit card payment"],
     "Groceries": ["bigbasket", "blinkit", "zepto", "dmart", "grocery", "supermarket", "instamart",
                   "reliance fresh", "more retail", "vegetable", "milk"],
     "Subscriptions": ["netflix", "spotify", "prime video", "hotstar", "youtube premium",
@@ -45,6 +53,12 @@ def rule_category(text: str) -> Optional[str]:
         if any(p.search(t) for p in patterns):
             return cat
     return None
+
+
+def normalise_category(name: str) -> str:
+    """One spelling per category: 'savings', 'Investment' and 'Transfer-Out' all mean Transfers."""
+    name = name.strip()
+    return TRANSFERS if name.lower() in TRANSFER_NAMES else name.title()
 
 
 def clean_text(text: str) -> str:

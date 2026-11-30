@@ -287,7 +287,21 @@ test('one account never shows another account’s data', async ({ page }) => {
   await expect(page.getByText('FIRST PERSON SECRET')).toHaveCount(0);
 });
 
+test('transfers are shown but not counted as spending', async ({ page }) => {
+  await signedIn(page, 'Date,Description,Amount,Category\n2026-07-02,SWIGGY,300,Food\n2026-07-03,TO SAVINGS,20000,Savings\n2026-07-04,PAID RAVI,700,Other\n');
+  await expect(card(page, 'Spent so far')).toHaveText('₹1,000');
+  await expect(page.getByText('Excludes ₹20,000 in transfers')).toBeVisible();
+  await page.getByRole('tab', { name: 'Plan & Adapt' }).click();
+  await expect(page.getByLabel('Category for TO SAVINGS')).toHaveValue('Transfers');
+  await page.getByLabel('Category for PAID RAVI').selectOption('Transfers');
+  await expect(page.getByRole('status')).toContainText('Updated PAID RAVI');
+  await page.getByRole('tab', { name: 'Overview' }).click();
+  await expect(card(page, 'Spent so far')).toHaveText('₹300');
+  await expect(page.getByText('Excludes ₹20,700 in transfers')).toBeVisible();
+});
+
 const AWKWARD: Record<string, string> = {
+  'only transfers': 'Date,Description,Amount,Category\n2026-07-03,TO SAVINGS,20000,Savings\n',
   'one transaction': 'Date,Description,Amount\n2026-07-15,SWIGGY,250\n',
   'last day of the month': 'Date,Description,Amount\n2026-07-31,SWIGGY,250\n',
   'first day of the month': 'Date,Description,Amount\n2026-07-01,SWIGGY,250\n',

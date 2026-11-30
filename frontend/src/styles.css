@@ -2713,3 +2713,8 @@ select option {
     min-width:0;
   }
 }
+
+.stat-detail.transfers-note {
+  font-size:11px;
+  color:var(--muted);
+}

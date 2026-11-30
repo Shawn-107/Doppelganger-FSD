@@ -9,6 +9,8 @@ FIXED_CATEGORIES = {"Rent", "Bills", "Income"}
 
 def remaining_by_category(exp: pd.DataFrame, as_of: pd.Timestamp, forecast_total: float, spent: float) -> Dict[str, float]:
     """Expected spend still to come this month, split by category using the user's historical mix after day d0."""
+    if exp.empty:
+        return {}
     d0 = as_of.day
     current = as_of.to_period("M")
     periods = exp["date"].dt.to_period("M")

@@ -146,6 +146,11 @@ def parse_transactions_csv(data: bytes) -> pd.DataFrame:
     else:
         out["category"] = None
 
+    if c_kind:
+        # A row the file itself calls a transfer stays one, whatever its category says.
+        moved = raw[c_kind].map(lambda v: _direction(v).startswith("transfer")).to_numpy()
+        out.loc[moved, "category"] = "Transfers"
+
     before = len(out)
     out = out.dropna(subset=["date", "amount"])
     out = out[out["amount"] > 0]

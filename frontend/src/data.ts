@@ -27,6 +27,8 @@ export interface Dashboard {
     path: { day: number; actual: number | null; projected: number | null }[];
   };
   monthly_totals: { month: string; spent: number }[];
+  /** Moved to savings or between accounts this month. Not part of any spending figure. */
+  transfers_this_month?: number;
   category_this_month: { category: string; amount: number; share: number }[];
   expected_remaining_by_category: Record<string, number>;
   anomalies: { id: number; date: string; description: string; category: string; amount: number; times_typical: number; reason: string }[];
@@ -43,10 +45,10 @@ export interface ModelStatus {
 export const colors: Record<string, string> = {
   Food: '#b35df4', Shopping: '#f570ba', Groceries: '#63e77c', Transport: '#599df3',
   Entertainment: '#ffc34d', Other: '#a8a5bd', Health: '#2fae9a', Rent: '#7c6fe0', Bills: '#d6d162', Income: '#74ea79',
-  Education: '#4fd6c4', Subscriptions: '#ff8a65',
+  Education: '#4fd6c4', Subscriptions: '#ff8a65', Transfers: '#8fa3bf',
 };
 /** Offered in the demo. A connected account gets its list from the backend. */
-export const demoCategories = ['Bills', 'Education', 'Entertainment', 'Food', 'Groceries', 'Health', 'Other', 'Rent', 'Shopping', 'Subscriptions', 'Transport'];
+export const demoCategories = ['Bills', 'Education', 'Entertainment', 'Food', 'Groceries', 'Health', 'Other', 'Rent', 'Shopping', 'Subscriptions', 'Transfers', 'Transport'];
 const extraColors = ['#e57373', '#4dd0e1', '#aed581', '#ffb74d', '#9575cd', '#f06292', '#7986cb', '#c0ca33', '#4db6ac', '#a1887f'];
 /** Categories from imported files get a colour chosen by their name, so it stays the same everywhere. */
 export const categoryColor = (category: string) =>

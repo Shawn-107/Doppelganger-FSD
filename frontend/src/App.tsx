@@ -41,7 +41,7 @@ function Overview({ dashboard: d, onBudget, isDemo }: { dashboard: Dashboard; on
   const insights = d.insights.insights;
   return <main className="dashboard overview" id="overview-panel" role="tabpanel" aria-labelledby="overview-tab">
     <div className="stats-grid">
-      <StatCard icon="wallet" label="Spent so far" value={money(f.spent_so_far)}><span className="stat-detail">Day {f.day_of_month} of {f.days_in_month}</span></StatCard>
+      <StatCard icon="wallet" label="Spent so far" value={money(f.spent_so_far)}><span className="stat-detail">Day {f.day_of_month} of {f.days_in_month}</span>{!!d.transfers_this_month && <span className="stat-detail transfers-note">Excludes {money(d.transfers_this_month)} in transfers</span>}</StatCard>
       <StatCard icon="trend" label="Forecast month-end" value={money(f.forecast_total)}><span className="stat-detail">{money(f.forecast_low)} – {money(f.forecast_high)}</span></StatCard>
       <StatCard icon="target" label="Budget" value={d.budget === null ? 'Set a budget' : money(d.budget)} warning={exceeds}>
         <button className="edit-budget icon-button" onClick={onBudget} aria-label="Edit monthly budget"><Icon name="edit" size={18} /></button>
