@@ -69,7 +69,8 @@ def test_direction_words(out_word, in_word):
 
 @pytest.mark.parametrize("written", [
     "2026-07-01", "2026/07/01", "01/07/2026", "01-07-2026", "01/07/26", "1 Jul 2026", "01-Jul-26",
-    "2026-07-01 10:15:00", "2026-07-01T10:15:00+05:30", "01/07/2026 22:15",
+    "2026-07-01 10:15:00", "2026-07-01T10:15:00+05:30", "01/07/2026 22:15", "2026-07-01T23:59:00Z",
+    "2026-07-01+05:30", "2026-07-01Z",
 ])
 def test_date_formats(written):
     df = parse_transactions_csv(f"Date,Description,Amount\n{written},X,10\n".encode())

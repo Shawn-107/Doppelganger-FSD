@@ -96,7 +96,7 @@ class WhatIfRequest(BaseModel):
 
 # ---------- auth ----------
 @app.get("/api/health")
-def health():
+async def health():
     return {"status": "ok"}
 
 
@@ -110,6 +110,7 @@ def register(body: Credentials, conn: sqlite3.Connection = Depends(get_conn)):
                            (email, hash_password(body.password)))
     except sqlite3.IntegrityError:
         raise HTTPException(status_code=409, detail="An account with this email already exists")
+    conn.commit()  # writes are committed before replying, so the client's next request sees them
     return {"token": create_token(cur.lastrowid), "email": email}
 
 
@@ -130,16 +131,18 @@ def me(user_id: int = Depends(current_user), conn: sqlite3.Connection = Depends(
 
 # ---------- data ----------
 @app.post("/api/transactions/upload")
-async def upload(file: UploadFile = File(...), replace: bool = Form(False),
+def upload(file: UploadFile = File(...), replace: bool = Form(False),
                  user_id: int = Depends(current_user), conn: sqlite3.Connection = Depends(get_conn)):
-    data = await file.read()
+    data = file.file.read()
     if len(data) > 5 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="File too large (max 5 MB)")
     try:
         df = parse_transactions_csv(data)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
-    return services.import_dataframe(conn, user_id, df, replace=replace)
+    result = services.import_dataframe(conn, user_id, df, replace=replace)
+    conn.commit()
+    return result
 
 
 @app.post("/api/demo/load")
@@ -149,7 +152,9 @@ def load_demo(variant: str = Query("bank", pattern="^(bank|labelled)$"),
     path = os.path.join(SAMPLE_DIR, SAMPLES[variant])
     with open(path, "rb") as f:
         df = parse_transactions_csv(f.read())
-    return services.import_dataframe(conn, user_id, df, replace=True)
+    result = services.import_dataframe(conn, user_id, df, replace=True)
+    conn.commit()
+    return result
 
 
 @app.get("/api/transactions")
@@ -165,12 +170,14 @@ def correct(txn_id: int, body: CategoryUpdate, user_id: int = Depends(current_us
     result = services.correct_category(conn, user_id, txn_id, body.category)
     if result is None:
         raise HTTPException(status_code=404, detail="Expense transaction not found")
+    conn.commit()
     return result
 
 
 @app.delete("/api/transactions")
 def reset(user_id: int = Depends(current_user), conn: sqlite3.Connection = Depends(get_conn)):
     services.clear_transactions(conn, user_id)
+    conn.commit()
     return {"deleted": True}
 
 
@@ -193,6 +200,7 @@ def ml_status(user_id: int = Depends(current_user), conn: sqlite3.Connection = D
 @app.put("/api/budget")
 def budget(body: BudgetUpdate, user_id: int = Depends(current_user), conn: sqlite3.Connection = Depends(get_conn)):
     services.set_budget(conn, user_id, body.monthly_budget)
+    conn.commit()
     return {"monthly_budget": body.monthly_budget}
 
 

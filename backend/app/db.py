@@ -4,6 +4,8 @@ import sqlite3
 from contextlib import contextmanager
 
 DEFAULT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "doppel.db")
+# How long a request waits for another one to finish writing. Imports train a model while they write.
+BUSY_TIMEOUT_SECONDS = 60
 
 
 def db_path() -> str:
@@ -40,7 +42,7 @@ CREATE TABLE IF NOT EXISTS settings (
 def connect() -> sqlite3.Connection:
     path = db_path()
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    conn = sqlite3.connect(path, check_same_thread=False)
+    conn = sqlite3.connect(path, timeout=BUSY_TIMEOUT_SECONDS, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
@@ -49,6 +51,7 @@ def connect() -> sqlite3.Connection:
 def init_db() -> None:
     conn = connect()
     try:
+        conn.execute("PRAGMA journal_mode = WAL")  # readers carry on while someone else is writing
         conn.executescript(SCHEMA)
         conn.commit()
     finally:

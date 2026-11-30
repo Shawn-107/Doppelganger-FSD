@@ -61,13 +61,15 @@ def _to_number(series: pd.Series) -> pd.Series:
 
 def _parse_dates(series: pd.Series) -> pd.Series:
     """Year-first dates (2026-09-06) are read as Y-M-D; everything else as day-first (06/09/2026 = 6 Sep)."""
-    # Only the calendar date matters. Dropping the time also drops any time zone.
-    s = series.astype(str).str.replace(r"(?:T|\s+)\d{1,2}:\d{2}.*$", "", regex=True).str.strip()
+    # Only the calendar date matters, so drop any time and time zone.
+    s = series.astype(str).str.replace(r"(?:T|\s+)\d{1,2}:\d{2}.*$", "", regex=True)
+    s = s.str.replace(r"\s*(?:Z|[+-]\d{2}:\d{2})\s*$", "", regex=True).str.strip()
     year_first = s.str.match(r"^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}")
     out = pd.Series(pd.NaT, index=s.index, dtype="datetime64[ns]")
     for mask, order in ((year_first, {"yearfirst": True, "dayfirst": False}), (~year_first, {"dayfirst": True})):
         if mask.any():
-            parsed = pd.to_datetime(s[mask], errors="coerce", format="mixed", **order)
+            # utc=True keeps odd leftovers that look like time zones from changing the column's type.
+            parsed = pd.to_datetime(s[mask], errors="coerce", format="mixed", utc=True, **order).dt.tz_localize(None)
             # Implausible years are bad data, and some do not fit the column's date type.
             parsed = parsed.where(parsed.dt.year.between(*YEARS))
             out[mask] = parsed.astype("datetime64[ns]")

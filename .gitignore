@@ -1,6 +1,7 @@
 __pycache__/
 .pytest_cache/
 *.db
+*.db-*
 secret.key
 node_modules/
 dist/
