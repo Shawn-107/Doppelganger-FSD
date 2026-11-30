@@ -117,9 +117,10 @@ test('the demo twin figures follow from its monthly totals', async ({ page }) =>
   await page.goto('/');
   const table = page.locator('.history-table tbody tr');
   await expect(table).toHaveCount(3);
-  for (const [i, row] of [['Oct 2026', 66800, 65000], ['Sept? 2026', 61900, 70000], ['Aug 2026', 55200, 48000]].entries()) {
-    await expect(table.nth(i)).toContainText(rupees(row[1] as number));
-    await expect(table.nth(i)).toContainText(rupees(row[2] as number));
+  // Newest first: October, September, August.
+  for (const [i, [predicted, actual]] of [[66800, 65000], [61900, 70000], [55200, 48000]].entries()) {
+    await expect(table.nth(i)).toContainText(rupees(predicted));
+    await expect(table.nth(i)).toContainText(rupees(actual));
   }
   await expect(page.locator('.history-summary')).toContainText('off by 12%');
   await expect(page.locator('.history-summary')).toContainText('off by 19%');
