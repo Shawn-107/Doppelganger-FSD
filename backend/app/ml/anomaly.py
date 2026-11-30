@@ -18,7 +18,7 @@ def detect_anomalies(exp: pd.DataFrame, top: int = 8) -> list:
     X = np.column_stack([
         np.log1p(d["amount"].to_numpy()),
         np.log(d["ratio"].clip(lower=0.05).to_numpy()),
-        d["date"].dt.dayofweek.to_numpy(),
+        d["date"].dt.day_of_week.to_numpy(),
         pd.factorize(d["cat"])[0],
     ])
     iso = IsolationForest(n_estimators=200, contamination=0.03, random_state=42).fit(X)

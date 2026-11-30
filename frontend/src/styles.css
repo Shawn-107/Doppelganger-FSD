@@ -2535,3 +2535,61 @@ select option {
   }
 }
 
+
+.status-panel {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  text-align:center;
+  gap:14px;
+  padding:72px 24px;
+}
+
+.status-panel > .icon {
+  color:#c581f5;
+}
+
+.status-panel h1 {
+  margin:0;
+  font-size:28px;
+}
+
+.status-panel p {
+  margin:0;
+  max-width:520px;
+  color:var(--muted);
+  line-height:1.5;
+}
+
+.status-actions {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:14px;
+  margin-top:10px;
+}
+
+.secondary-button {
+  border:1px solid var(--border);
+  border-radius:11px;
+  background:#211b30;
+  color:#e9dcf8;
+  font-weight:650;
+  min-height:42px;
+  padding:10px 20px;
+  cursor:pointer;
+}
+
+.secondary-button:hover {
+  filter:brightness(1.15);
+}
+
+.table-footer {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  margin:12px 13px 0;
+  color:var(--muted);
+  font-size:13px;
+}

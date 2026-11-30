@@ -43,7 +43,10 @@ export interface ModelStatus {
 export const colors: Record<string, string> = {
   Food: '#b35df4', Shopping: '#f570ba', Groceries: '#63e77c', Transport: '#599df3',
   Entertainment: '#ffc34d', Other: '#a8a5bd', Health: '#4fd276', Rent: '#b3a8c8', Bills: '#b3a8c8', Income: '#74ea79',
+  Education: '#4fd6c4', Subscriptions: '#ff8a65',
 };
+/** Offered in the demo. A connected account gets its list from the backend. */
+export const demoCategories = ['Bills', 'Education', 'Entertainment', 'Food', 'Groceries', 'Health', 'Other', 'Rent', 'Shopping', 'Subscriptions', 'Transport'];
 export const categoryColor = (category: string) => colors[category] || '#a8a5bd';
 export const money = (value: number) => `₹${Math.round(value).toLocaleString('en-IN')}`;
 export const dateLabel = (date: string, year = true) => new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', {

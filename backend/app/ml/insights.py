@@ -34,7 +34,7 @@ def build_daily(exp: pd.DataFrame, payday: Optional[int]) -> pd.DataFrame:
     idx = pd.date_range(exp["date"].min().normalize(), exp["date"].max().normalize(), freq="D")
     spend = exp.groupby(exp["date"].dt.normalize())["amount"].sum().reindex(idx, fill_value=0.0)
     df = pd.DataFrame({"spend": spend})
-    df["dow"] = df.index.dayofweek
+    df["dow"] = df.index.day_of_week
     df["dom"] = df.index.day
     if payday is not None:
         df["days_since_payday"] = (df["dom"] - payday) % 31

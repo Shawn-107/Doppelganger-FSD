@@ -3,11 +3,14 @@ import type { FormEvent } from 'react';
 import Icon from './Icon';
 import type { IconName } from './Icon';
 import { CategoryChart, MonthlyChart, SpendingChart } from './Charts';
-import { categoryColor, dateLabel, demoDashboard, demoModel, demoTransactions, money } from './data';
+import StatusPanel from './StatusPanel';
+import { categoryColor, dateLabel, demoCategories, demoDashboard, demoModel, demoTransactions, money } from './data';
 import type { Dashboard, ModelStatus, Transaction } from './data';
-import { api } from './api';
+import { api, ApiError, fetchAllTransactions } from './api';
 
 type Modal = 'upload' | 'budget' | 'account' | null;
+type Status = 'demo' | 'loading' | 'empty' | 'error' | 'ready';
+const ROWS_PER_PAGE = 100;
 const readSaved = <T,>(key: string, fallback: T): T => {
   try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; }
 };
@@ -62,8 +65,8 @@ function Overview({ dashboard: d, onBudget, isDemo }: { dashboard: Dashboard; on
   </main>;
 }
 
-function Plan({ dashboard: d, transactions, model, onCorrect, notify, isDemo }: {
-  dashboard: Dashboard; transactions: Transaction[]; model: ModelStatus;
+function Plan({ dashboard: d, transactions, categories, model, onCorrect, notify, isDemo }: {
+  dashboard: Dashboard; transactions: Transaction[]; categories: string[]; model: ModelStatus;
   onCorrect: (transaction: Transaction, category: string) => Promise<void>;
   notify: (text: string) => void; isDemo: boolean;
 }) {
@@ -73,8 +76,10 @@ function Plan({ dashboard: d, transactions, model, onCorrect, notify, isDemo }: 
   const [review, setReview] = useState(false);
   const [correcting, setCorrecting] = useState<number | null>(null);
   const [lastCorrection, setLastCorrection] = useState<string | null>(null);
+  const [shown, setShown] = useState(ROWS_PER_PAGE);
   useEffect(() => setCuts(suggestedCuts(d)), [d.month, isDemo]);
-  const categories = [...new Set([...Object.keys(d.expected_remaining_by_category), ...transactions.map(t => t.category), 'Health'])];
+  useEffect(() => setShown(ROWS_PER_PAGE), [category, search, review]);
+  const options = [...new Set([...categories, ...transactions.filter(t => t.kind !== 'income').map(t => t.category)])].filter(c => c !== 'Income');
   const remaining = Object.entries(d.expected_remaining_by_category);
   const saved = remaining.reduce((sum, [cat, amount]) => sum + (['Rent', 'Bills'].includes(cat) ? 0 : Math.round(amount * (cuts[cat] || 0) / 100)), 0);
   const newForecast = d.forecast.forecast_total - saved;
@@ -100,8 +105,9 @@ function Plan({ dashboard: d, transactions, model, onCorrect, notify, isDemo }: 
       <div className="forecast-summary"><div className="summary-item"><Icon name="bars" size={36} /><div><span>Baseline forecast</span><strong>{money(d.forecast.forecast_total)}</strong></div></div><div className="summary-item"><Icon name="target" size={39} /><div><span>New forecast</span><strong>{money(newForecast)}</strong></div></div><div className="summary-item"><Icon name="piggy" size={39} /><div><span>Total saved</span><strong>{money(saved)}</strong></div></div><div className="summary-status"><span className={`within-budget ${withinBudget ? '' : 'over-budget'}`}><Icon name={withinBudget ? 'check' : 'warning'} size={28} />{withinBudget ? 'Within budget' : d.budget === null ? 'No budget set' : 'Over budget'}</span></div></div>
       <button className="reset-button" onClick={() => { setCuts({}); notify('Sliders reset. Adjust a category to explore your savings.'); }}><Icon name="reset" size={19} />Reset sliders</button>
     </section>
-    <div className="plan-bottom-grid"><section className="panel transactions-panel"><h2><Icon name="layers" size={29} />Transactions</h2><div className="transaction-controls"><div className="select-wrap"><select aria-label="Filter transactions by category" value={category} onChange={e => setCategory(e.target.value)}><option>All categories</option>{categories.map(c => <option key={c}>{c}</option>)}</select><Icon name="chevron" size={18} /></div><label className="search-field"><Icon name="search" size={23} /><input type="search" placeholder="Search transactions..." value={search} onChange={e => setSearch(e.target.value)} aria-label="Search transactions" /></label><button className={`review-button ${review ? 'active' : ''}`} aria-pressed={review} onClick={() => setReview(!review)}><Icon name="warning" size={23} />Needs review</button></div>
-      <div className="table-scroll"><table className="transactions-table"><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Source</th><th>Amount</th></tr></thead><tbody>{filtered.map(t => <tr key={t.id}><td>{dateLabel(t.date)}</td><td>{t.description}</td><td>{t.kind === 'income' ? 'Income' : <div className="category-select" style={{ '--category-color': categoryColor(t.category) } as React.CSSProperties}><select aria-label={`Category for ${t.description}`} value={t.category} disabled={correcting === t.id} onChange={e => void correct(t, e.target.value)}>{categories.filter(c => !['Income', 'All categories'].includes(c)).map(c => <option key={c}>{c}</option>)}</select><Icon name="chevron" size={15} /></div>}</td><td><span className={`source-badge source-${t.category_source}`}>{t.category_source.charAt(0).toUpperCase() + t.category_source.slice(1)}</span></td><td className={t.kind === 'income' ? 'income' : ''}>{t.kind === 'income' ? '+' : ''}{money(t.amount)}</td></tr>)}</tbody></table>{!filtered.length && <p className="empty-state">{review ? 'No transactions need review with these filters.' : 'No transactions match your search.'}</p>}</div>
+    <div className="plan-bottom-grid"><section className="panel transactions-panel"><h2><Icon name="layers" size={29} />Transactions</h2><div className="transaction-controls"><div className="select-wrap"><select aria-label="Filter transactions by category" value={category} onChange={e => setCategory(e.target.value)}><option>All categories</option>{[...options, 'Income'].map(c => <option key={c}>{c}</option>)}</select><Icon name="chevron" size={18} /></div><label className="search-field"><Icon name="search" size={23} /><input type="search" placeholder="Search transactions..." value={search} onChange={e => setSearch(e.target.value)} aria-label="Search transactions" /></label><button className={`review-button ${review ? 'active' : ''}`} aria-pressed={review} onClick={() => setReview(!review)}><Icon name="warning" size={23} />Needs review</button></div>
+      <div className="table-scroll"><table className="transactions-table"><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Source</th><th>Amount</th></tr></thead><tbody>{filtered.slice(0, shown).map(t => <tr key={t.id}><td>{dateLabel(t.date)}</td><td>{t.description}</td><td>{t.kind === 'income' ? 'Income' : <div className="category-select" style={{ '--category-color': categoryColor(t.category) } as React.CSSProperties}><select aria-label={`Category for ${t.description}`} value={t.category} disabled={correcting === t.id} onChange={e => void correct(t, e.target.value)}>{options.map(c => <option key={c}>{c}</option>)}</select><Icon name="chevron" size={15} /></div>}</td><td><span className={`source-badge source-${t.category_source}`}>{t.category_source.charAt(0).toUpperCase() + t.category_source.slice(1)}</span></td><td className={t.kind === 'income' ? 'income' : ''}>{t.kind === 'income' ? '+' : ''}{money(t.amount)}</td></tr>)}</tbody></table>{!filtered.length && <p className="empty-state">{review ? 'No transactions need review with these filters.' : 'No transactions match your search.'}</p>}</div>
+      {filtered.length > ROWS_PER_PAGE && <div className="table-footer"><span>Showing {Math.min(shown, filtered.length)} of {filtered.length} transactions</span>{shown < filtered.length && <button className="secondary-button" onClick={() => setShown(shown + ROWS_PER_PAGE)}>Show more</button>}</div>}
     </section>
     <section className="panel twin-panel"><h2><Icon name="sparkles" size={30} />My Twin</h2><div className="twin-stats"><div><span>Corrected by you</span><strong>{model.user_corrections}</strong></div><div><span>Categoriser accuracy</span><strong>{model.cv_accuracy === null ? '—' : `${Math.round(model.cv_accuracy * 100)}%`}</strong></div><div><span>History used</span><strong className="history-value">{d.forecast.months_used} {d.forecast.months_used === 1 ? 'month' : 'months'}</strong></div></div><div className="twin-info sources">{['model', 'rule', 'imported', 'user'].map((source, i) => <span key={source}>{i > 0 && <b>·</b>}{source.charAt(0).toUpperCase() + source.slice(1)} {Math.round((model.by_source[source] || 0) / sourceTotal * 100)}%</span>)}</div><div className="twin-info last-correction">Last correction: {lastCorrection || (isDemo ? 'AMAZON LAPTOP BAG → Shopping' : 'Your next correction helps your twin learn.')}</div><p className="twin-journey">Learn → Understand → Predict → Recommend → Adapt</p></section></div>
   </main>;
@@ -113,7 +119,13 @@ export default function App() {
   const [dashboard, setDashboard] = useState<Dashboard>(referenceDashboard);
   const [transactions, setTransactions] = useState<Transaction[]>(() => readSaved('doppel-demo-transactions', demoTransactions));
   const [model, setModel] = useState<ModelStatus>(() => readSaved('doppel-demo-model', demoModel));
-  const [isDemo, setIsDemo] = useState(true);
+  const [categories, setCategories] = useState<string[]>(demoCategories);
+  const [status, setStatus] = useState<Status>(() => token ? 'loading' : 'demo');
+  const [loadError, setLoadError] = useState('');
+  const isDemo = !token;
+  const hasData = status === 'demo' || status === 'ready';
+  // Bumped on every load and sign-out, so a slow response can never overwrite newer data.
+  const latestLoad = useRef(0);
   const [menu, setMenu] = useState(false);
   const [modal, setModal] = useState<Modal>(null);
   const [toast, setToast] = useState('');
@@ -133,13 +145,45 @@ export default function App() {
   useEffect(() => { const close = (event: MouseEvent) => { if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenu(false); }; const key = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenu(false); }; document.addEventListener('click', close); document.addEventListener('keydown', key); return () => { document.removeEventListener('click', close); document.removeEventListener('keydown', key); }; }, []);
 
   async function refresh(accessToken: string) {
-    const [data, txns, status] = await Promise.all([
-      api<Dashboard>('/dashboard', accessToken), api<{ items: Transaction[] }>('/transactions?limit=500', accessToken), api<ModelStatus>('/ml/status', accessToken),
+    const load = ++latestLoad.current;
+    const [data, txns, modelStatus, list] = await Promise.all([
+      api<Dashboard>('/dashboard', accessToken), fetchAllTransactions(accessToken),
+      api<ModelStatus>('/ml/status', accessToken), api<{ categories: string[] }>('/categories', accessToken),
     ]);
-    if (data.empty) { setModal('upload'); notify('You’re connected. Upload a CSV to build your dashboard.'); return; }
-    setDashboard(data); setTransactions(txns.items); setModel(status); setIsDemo(false);
+    if (load !== latestLoad.current) return;
+    if (data.empty) { setStatus('empty'); return; }
+    setDashboard(data); setTransactions(txns); setModel(modelStatus); setCategories(list.categories); setStatus('ready');
   }
-  useEffect(() => { if (token) void refresh(token).catch(e => notify(e instanceof Error ? e.message : 'Could not load your data.')); }, [token]);
+  function showDemo() {
+    latestLoad.current++;
+    sessionStorage.removeItem('doppel-token'); setToken(''); setStatus('demo'); setFile(null); setCategories(demoCategories);
+    setDashboard(referenceDashboard()); setTransactions(readSaved('doppel-demo-transactions', demoTransactions)); setModel(readSaved('doppel-demo-model', demoModel));
+  }
+  /** Returns the message to show. An expired session signs the user out and asks them to sign in again. */
+  function failure(e: unknown, fallback: string) {
+    if (e instanceof ApiError && e.status === 401) {
+      showDemo(); setRegister(false); setModal('account'); notify('Your session expired. Sign in again.');
+      return '';
+    }
+    return e instanceof Error ? e.message : fallback;
+  }
+  function load(accessToken: string) {
+    setStatus('loading');
+    const attempt = latestLoad.current + 1;
+    void refresh(accessToken).catch(e => {
+      if (attempt !== latestLoad.current) return;
+      const message = failure(e, 'Could not load your data.');
+      if (message) { setLoadError(message); setStatus('error'); }
+    });
+  }
+  useEffect(() => { if (token) load(token); }, [token]);
+
+  async function loadSample() {
+    setBusy(true);
+    try { await api('/demo/load?variant=bank', token, { method: 'POST' }); await refresh(token); notify('Sample data loaded into your account.'); }
+    catch (e) { const message = failure(e, 'Could not load the sample data.'); if (message) notify(message); }
+    finally { setBusy(false); }
+  }
 
   function navigate(value: string) { window.location.hash = value; setScreen(value); }
   function openModal(value: Modal) { setMenu(false); setModal(value); if (value === 'budget') setBudgetDraft(String(dashboard.budget ?? 75000)); }
@@ -148,7 +192,7 @@ export default function App() {
     const form = new FormData(event.currentTarget);
     try {
       const result = await api<{ token: string }>(`/auth/${register ? 'register' : 'login'}`, '', { method: 'POST', body: JSON.stringify({ email: form.get('email'), password: form.get('password') }) });
-      sessionStorage.setItem('doppel-token', result.token); setToken(result.token); setModal(null); notify('Connected to your account.');
+      sessionStorage.setItem('doppel-token', result.token); setStatus('loading'); setToken(result.token); setModal(file ? 'upload' : null); notify('Connected to your account.');
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not connect to the backend. Start it on port 8000 and try again.'); } finally { setBusy(false); }
   }
   async function saveBudget(event: FormEvent) {
@@ -162,7 +206,7 @@ export default function App() {
         localStorage.setItem('doppel-demo-budget', JSON.stringify(budget));
       }
       setModal(null); notify('Monthly budget updated.');
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not update your budget.'); } finally { setBusy(false); }
+    } catch (e) { setError(failure(e, 'Could not update your budget.')); } finally { setBusy(false); }
   }
   async function upload(event: FormEvent) {
     event.preventDefault(); if (!file) return;
@@ -172,7 +216,7 @@ export default function App() {
       const body = new FormData(); body.append('file', file); body.append('replace', String(replace));
       const result = await api<{ imported: number; skipped_rows: number }>('/transactions/upload', token, { method: 'POST', body });
       await refresh(token); setModal(null); setFile(null); notify(`${result.imported} transactions imported.${result.skipped_rows ? ` ${result.skipped_rows} rows skipped.` : ''}`);
-    } catch (e) { setError(e instanceof Error ? e.message : 'Upload failed. Please try again.'); } finally { setBusy(false); }
+    } catch (e) { setError(failure(e, 'Upload failed. Please try again.')); } finally { setBusy(false); }
   }
   async function correct(transaction: Transaction, category: string) {
     try {
@@ -188,18 +232,16 @@ export default function App() {
         setTransactions(updated); setModel(updatedModel); localStorage.setItem('doppel-demo-transactions', JSON.stringify(updated)); localStorage.setItem('doppel-demo-model', JSON.stringify(updatedModel));
       }
       notify(`Updated ${transaction.description} to ${category}. Your twin is learning.`);
-    } catch (e) { notify(e instanceof Error ? e.message : 'Could not save the correction.'); throw e; }
+    } catch (e) { const message = failure(e, 'Could not save the correction.'); if (message) notify(message); throw e; }
   }
-  function disconnect() {
-    sessionStorage.removeItem('doppel-token'); setToken(''); setIsDemo(true); setDashboard(referenceDashboard()); setTransactions(readSaved('doppel-demo-transactions', demoTransactions)); setModel(readSaved('doppel-demo-model', demoModel)); setMenu(false); notify('Showing the reference demo.');
-  }
+  function disconnect() { showDemo(); setMenu(false); notify('Showing the reference demo.'); }
   return <>
-    <header className="app-header"><a className="brand" href="#overview" aria-label="Spending Doppelgänger overview"><Icon name="wave" size={34} /><span>Spending Doppelgänger</span></a><nav className="tabs" aria-label="Dashboard screens" role="tablist"><button role="tab" id="overview-tab" aria-selected={screen === 'overview'} aria-controls="overview-panel" className={screen === 'overview' ? 'selected' : ''} onClick={() => navigate('overview')}>Overview</button><button role="tab" id="plan-tab" aria-selected={screen === 'plan'} aria-controls="plan-panel" className={screen === 'plan' ? 'selected' : ''} onClick={() => navigate('plan')}>Plan &amp; Adapt</button></nav><div className="header-actions"><span className="data-date">Data up to {dateLabel(dashboard.as_of)}</span><button className="primary-button upload-button" onClick={() => openModal('upload')}><Icon name="upload" size={17} />Upload data</button><div className="menu-wrap" ref={menuRef}><button className="icon-button more-button" aria-label="More options" aria-expanded={menu} aria-controls="account-menu" onClick={() => setMenu(!menu)}><Icon name="more" size={22} /></button>{menu && <div className="dropdown-menu" id="account-menu"><span className="menu-caption">{isDemo ? 'Reference demo' : 'Connected to your account'}</span><button onClick={() => openModal('budget')}>Edit monthly budget</button><button onClick={() => openModal(token ? 'upload' : 'account')}>{token ? 'Upload transactions' : 'Connect to backend'}</button>{token && <button onClick={disconnect}>Sign out · show demo</button>}</div>}</div></div></header>
-    {screen === 'overview' ? <Overview dashboard={dashboard} onBudget={() => openModal('budget')} isDemo={isDemo} /> : <Plan dashboard={dashboard} transactions={transactions} model={model} onCorrect={correct} notify={notify} isDemo={isDemo} />}
+    <header className="app-header"><a className="brand" href="#overview" aria-label="Spending Doppelgänger overview"><Icon name="wave" size={34} /><span>Spending Doppelgänger</span></a><nav className="tabs" aria-label="Dashboard screens" role="tablist"><button role="tab" id="overview-tab" aria-selected={screen === 'overview'} aria-controls="overview-panel" className={screen === 'overview' ? 'selected' : ''} onClick={() => navigate('overview')}>Overview</button><button role="tab" id="plan-tab" aria-selected={screen === 'plan'} aria-controls="plan-panel" className={screen === 'plan' ? 'selected' : ''} onClick={() => navigate('plan')}>Plan &amp; Adapt</button></nav><div className="header-actions">{hasData && <span className="data-date">Data up to {dateLabel(dashboard.as_of)}</span>}<button className="primary-button upload-button" onClick={() => openModal('upload')}><Icon name="upload" size={17} />Upload data</button><div className="menu-wrap" ref={menuRef}><button className="icon-button more-button" aria-label="More options" aria-expanded={menu} aria-controls="account-menu" onClick={() => setMenu(!menu)}><Icon name="more" size={22} /></button>{menu && <div className="dropdown-menu" id="account-menu"><span className="menu-caption">{isDemo ? 'Reference demo' : 'Connected to your account'}</span>{hasData && <button onClick={() => openModal('budget')}>Edit monthly budget</button>}<button onClick={() => openModal(token ? 'upload' : 'account')}>{token ? 'Upload transactions' : 'Connect to backend'}</button>{token && <button onClick={disconnect}>Sign out · show demo</button>}</div>}</div></div></header>
+    {status !== 'demo' && status !== 'ready' ? <StatusPanel status={status} busy={busy} error={loadError} onUpload={() => openModal('upload')} onSample={() => void loadSample()} onRetry={() => load(token)} onSignOut={disconnect} /> : screen === 'overview' ? <Overview dashboard={dashboard} onBudget={() => openModal('budget')} isDemo={isDemo} /> : <Plan dashboard={dashboard} transactions={transactions} categories={categories} model={model} onCorrect={correct} notify={notify} isDemo={isDemo} />}
     <dialog ref={dialogRef} className="app-dialog" onCancel={e => { if (busy) e.preventDefault(); else setModal(null); }} onClick={e => { if (e.target === e.currentTarget && !busy) setModal(null); }}><div className="dialog-content"><button className="icon-button close-dialog" aria-label="Close dialog" disabled={busy} onClick={() => setModal(null)}><Icon name="close" /></button>
       {modal === 'budget' && <form onSubmit={saveBudget}><span className="dialog-eyebrow">YOUR MONTH, YOUR PLAN</span><h2>Set your monthly budget</h2><p>Your twin will help you stay within it.</p><label className="form-label">Monthly budget (₹)<input type="number" min="1" max="1000000000" step="1" required value={budgetDraft} onChange={e => setBudgetDraft(e.target.value)} autoFocus /></label><button className="primary-button dialog-submit" disabled={busy}>{busy ? 'Saving…' : 'Save budget'}</button></form>}
       {modal === 'account' && <form onSubmit={authenticate}><span className="dialog-eyebrow">MEET YOUR SPENDING TWIN</span><h2>{register ? 'Create your account' : 'Connect your account'}</h2><p>Use your backend account to upload data and save corrections.</p><label className="form-label">Email<input type="email" name="email" autoComplete="email" required autoFocus /></label><label className="form-label">Password<input type="password" name="password" minLength={6} autoComplete={register ? 'new-password' : 'current-password'} required /></label><button className="primary-button dialog-submit" disabled={busy}>{busy ? 'Connecting…' : register ? 'Create account' : 'Sign in'}</button><button className="text-button account-switch" type="button" onClick={() => { setRegister(!register); setError(''); }}>{register ? 'Already have an account? Sign in' : 'New here? Create an account'}</button></form>}
-      {modal === 'upload' && <form onSubmit={upload}><span className="dialog-eyebrow">LET YOUR TWIN LEARN</span><h2>Upload your transactions</h2><p>Choose a bank or UPI CSV with a date and an amount column. Maximum file size: 5 MB.</p><label className="file-drop"><Icon name="upload" size={34} /><strong>{file?.name || 'Choose a CSV file'}</strong><span>Bank statements or transaction exports</span><input type="file" accept=".csv,text/csv" onChange={e => { const next = e.target.files?.[0] ?? null; if (next && next.size > 5 * 1024 * 1024) { setError('Please choose a file smaller than 5 MB.'); setFile(null); } else { setFile(next); setError(''); } }} required /></label><label className="checkbox-label"><input type="checkbox" checked={replace} onChange={e => setReplace(e.target.checked)} />Replace existing transactions</label>{!token && <p className="connection-note">Sign in to import this file into your account.</p>}<button className="primary-button dialog-submit" disabled={busy || !file}>{busy ? 'Importing…' : token ? 'Import transactions' : 'Continue to sign in'}</button></form>}
+      {modal === 'upload' && <form onSubmit={upload}><span className="dialog-eyebrow">LET YOUR TWIN LEARN</span><h2>Upload your transactions</h2><p>Choose a bank or UPI CSV with a date and an amount column. Maximum file size: 5 MB.</p><label className="file-drop"><Icon name="upload" size={34} /><strong>{file?.name || 'Choose a CSV file'}</strong><span>Bank statements or transaction exports</span><input type="file" accept=".csv,text/csv" onChange={e => { const next = e.target.files?.[0] ?? null; if (next && next.size > 5 * 1024 * 1024) { setError('Please choose a file smaller than 5 MB.'); setFile(null); } else { setFile(next); setError(''); } }} required={!file} /></label><label className="checkbox-label"><input type="checkbox" checked={replace} onChange={e => setReplace(e.target.checked)} />Replace existing transactions</label>{!token && <p className="connection-note">Sign in to import this file into your account.</p>}<button className="primary-button dialog-submit" disabled={busy || !file}>{busy ? 'Importing…' : token ? 'Import transactions' : 'Continue to sign in'}</button></form>}
       {error && <p role="alert" className="form-error">{error}</p>}
     </div></dialog>
     {toast && <div className="toast" role="status"><Icon name="sparkles" size={21} /><span>{toast}</span><button className="icon-button" aria-label="Dismiss notification" onClick={() => setToast('')}><Icon name="close" size={18} /></button></div>}
