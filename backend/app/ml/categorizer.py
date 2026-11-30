@@ -61,14 +61,15 @@ class Categorizer:
 
     def fit(self, texts: Sequence[str], labels: Sequence[str], weights: Optional[Sequence[float]] = None) -> bool:
         labels = list(labels)
-        if len(set(labels)) < 2:
+        X = [clean_text(t) for t in texts]
+        # Nothing to learn from one class, or from descriptions with no letters at all.
+        if len(set(labels)) < 2 or not any(X):
             self.pipe = None
             return False
         pipe = Pipeline([
             ("tfidf", TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4), sublinear_tf=True)),
             ("clf", LogisticRegression(max_iter=2000, C=10.0)),
         ])
-        X = [clean_text(t) for t in texts]
         if weights is not None:
             pipe.fit(X, labels, clf__sample_weight=np.asarray(weights, dtype=float))
         else:
@@ -89,6 +90,7 @@ def cv_accuracy(texts: Sequence[str], labels: Sequence[str]) -> Optional[float]:
     """Cross-validated accuracy on classes with at least 3 examples, or None if too little data."""
     labels = np.asarray(list(labels))
     texts = np.asarray([clean_text(t) for t in texts])
+    labels, texts = labels[texts != ""], texts[texts != ""]
     values, counts = np.unique(labels, return_counts=True)
     keep = np.isin(labels, values[counts >= 3])
     if keep.sum() < 15 or len(np.unique(labels[keep])) < 2:

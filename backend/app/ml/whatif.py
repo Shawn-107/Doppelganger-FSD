@@ -1,4 +1,5 @@
 """What-if scenarios and recommendations on top of the forecast."""
+import math
 from typing import Dict, Optional
 
 import pandas as pd
@@ -56,7 +57,8 @@ def recommend(remaining: Dict[str, float], forecast_total: float, budget: Option
         goal = None
     else:
         needed = forecast_total - budget
-        pct = min(needed / top_total * 100.0, 60.0)
+        # Whole percentages, rounded up, so applying the suggestion really does land within budget.
+        pct = float(min(math.ceil(needed / top_total * 100.0), 60))
         status = "over budget"
         goal = round(needed, 2)
 

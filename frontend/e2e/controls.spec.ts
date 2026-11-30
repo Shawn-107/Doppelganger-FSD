@@ -109,12 +109,15 @@ test('sliders, suggested cuts and reset agree with the what-if API', async ({ pa
   await page.getByRole('button', { name: 'Apply suggested cuts' }).click();
   const suggested = amountOf(await summary(page, 'Total saved').innerText());
   expect(Math.abs(suggested - d.recommendation.total_saves)).toBeLessThanOrEqual(3);
+  expect(d.recommendation.achievable).toBe(true);
+  await expect(page.locator('.summary-status')).toHaveText('Within budget');
 });
 
 test('fixed costs cannot be cut', async ({ page }) => {
   await page.goto('/#plan');
-  await expect(slider(page, 'Rent')).toBeDisabled();
   await expect(slider(page, 'Bills')).toBeDisabled();
+  await expect(rows(page)).toHaveCount(5);
+  await expect(page.locator('.cuts-table tbody tr').last()).toContainText('Fixed cost');
 });
 
 test('category filter, search and needs-review narrow the list', async ({ page }) => {
@@ -164,6 +167,11 @@ test('the demo numbers agree with each other', async ({ page }) => {
   // 75,000 budget - 42,300 spent over the 16 days left; the projected line passes 75,000 on day 29.
   await expect(card(page, 'Safe daily limit')).toHaveText('₹2,044');
   await expect(page.getByText('Expected to cross on day 29')).toBeVisible();
+  await page.getByRole('tab', { name: 'Plan & Adapt' }).click();
+  const remaining = await page.locator('.cuts-table tbody tr td:nth-child(2)').allInnerTexts();
+  // What is still expected to be spent adds up to the forecast minus what is already spent.
+  expect(remaining.reduce((sum, text) => sum + amountOf(text), 0)).toBe(78000 - 42300);
+  await expect(page.locator('.twin-stats div', { hasText: 'Corrected by you' }).locator('strong')).toHaveText('16');
 });
 
 test('an exceeded budget is described in the past tense', async ({ page }) => {

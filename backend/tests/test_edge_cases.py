@@ -125,6 +125,20 @@ def test_random_bytes_never_crash_the_parser():
                 pass
 
 
+def test_absurdly_long_amounts_are_skipped():
+    df = parse_transactions_csv(f"Date,Amount
+2026-07-01,{'9' * 400}
+2026-07-02,{'9' * 30}
+2026-07-03,5
+".encode())
+    assert list(df["amount"]) == [5]
+
+
+def test_validation_errors_do_not_echo_passwords(client):
+    r = client.post("/api/auth/register", json={"email": "p@example.com", "password": "tiny1"})
+    assert r.status_code == 422 and "tiny1" not in r.text
+
+
 # ---------- unusual datasets ----------
 DATASETS = {
     "one-expense": "2026-07-15,SWIGGY,250,",

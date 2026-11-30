@@ -65,7 +65,7 @@ export const demoDashboard: Dashboard = {
   empty: false, as_of: '2026-11-14', month: '2026-11', budget: 75000,
   forecast: {
     day_of_month: 14, days_in_month: 30, spent_so_far: 42300, forecast_total: 78000,
-    forecast_low: 74000, forecast_high: 82000, budget_cross_day: 24, suggested_daily_limit: 1150, months_used: 6,
+    forecast_low: 74000, forecast_high: 82000, budget_cross_day: 29, suggested_daily_limit: 2044, months_used: 6,
     path: Array.from({ length: 30 }, (_, i) => ({ day: i + 1, actual: i < 14 ? actual[i] : null, projected: i >= 14 ? 42300 + (78000 - 42300) * (i - 13) / 16 : null })),
   },
   monthly_totals: [54000, 60000, 48000, 70000, 65000, 42300].map((spent, i) => ({ month: `2026-${String(i + 6).padStart(2, '0')}`, spent })),
@@ -74,7 +74,7 @@ export const demoDashboard: Dashboard = {
     { category: 'Groceries', amount: 7190, share: .17 }, { category: 'Transport', amount: 5070, share: .12 },
     { category: 'Entertainment', amount: 3380, share: .08 }, { category: 'Other', amount: 5510, share: .13 },
   ],
-  expected_remaining_by_category: { Food: 7400, Groceries: 4800, Transport: 2600, Shopping: 5200, Entertainment: 2400, Other: 6000, Rent: 22000, Bills: 7200 },
+  expected_remaining_by_category: { Food: 7400, Groceries: 4800, Transport: 2600, Shopping: 5200, Entertainment: 2400, Other: 6000, Bills: 7300 },
   anomalies: [
     { ...demoTransactions[1], times_typical: 3.1, reason: 'Higher than usual' },
     { ...demoTransactions[2], times_typical: 4.2, reason: 'Unusual medical bill' },
@@ -86,4 +86,4 @@ export const demoDashboard: Dashboard = {
   ] },
   recommendation: { suggestions: Object.entries({ Food: 10, Groceries: 10, Transport: 10, Shopping: 25, Entertainment: 20, Other: 10 }).map(([category, suggested_cut_percent]) => ({ category, suggested_cut_percent })) },
 };
-export const demoModel: ModelStatus = { user_corrections: 24, cv_accuracy: .92, by_source: { model: 56, rule: 18, imported: 10, user: 16 } };
+export const demoModel: ModelStatus = { user_corrections: 16, cv_accuracy: .92, by_source: { model: 56, rule: 18, imported: 10, user: 16 } };

@@ -37,6 +37,7 @@ function StatCard({ icon, label, value, children, warning = false }: { icon: Ico
 function Overview({ dashboard: d, onBudget, isDemo }: { dashboard: Dashboard; onBudget: () => void; isDemo: boolean }) {
   const f = d.forecast;
   const exceeds = d.budget !== null && f.forecast_total > d.budget;
+  const exceeded = d.budget !== null && f.spent_so_far >= d.budget;
   const insights = d.insights.insights;
   return <main className="dashboard overview" id="overview-panel" role="tabpanel" aria-labelledby="overview-tab">
     <div className="stats-grid">
@@ -44,8 +45,8 @@ function Overview({ dashboard: d, onBudget, isDemo }: { dashboard: Dashboard; on
       <StatCard icon="trend" label="Forecast month-end" value={money(f.forecast_total)}><span className="stat-detail">{money(f.forecast_low)} – {money(f.forecast_high)}</span></StatCard>
       <StatCard icon="target" label="Budget" value={d.budget === null ? 'Set a budget' : money(d.budget)} warning={exceeds}>
         <button className="edit-budget icon-button" onClick={onBudget} aria-label="Edit monthly budget"><Icon name="edit" size={18} /></button>
-        {d.budget !== null && <span className={`budget-status ${exceeds ? '' : 'positive'}`}>{exceeds ? 'Will exceed' : 'On track'}</span>}
-        <span className="stat-detail budget-detail">{exceeds ? `Expected to cross on day ${f.budget_cross_day ?? '—'}` : d.budget === null ? 'Choose your monthly spending limit' : 'Your forecast is within budget'}</span>
+        {d.budget !== null && <span className={`budget-status ${exceeds ? '' : 'positive'}`}>{exceeded ? 'Over budget' : exceeds ? 'Will exceed' : 'On track'}</span>}
+        <span className="stat-detail budget-detail">{exceeds ? `${exceeded ? 'Crossed' : 'Expected to cross'} on day ${f.budget_cross_day ?? '—'}` : d.budget === null ? 'Choose your monthly spending limit' : 'Your forecast is within budget'}</span>
       </StatCard>
       <StatCard icon="shield" label="Safe daily limit" value={f.suggested_daily_limit === null ? '—' : money(f.suggested_daily_limit)} />
     </div>
@@ -80,8 +81,11 @@ function Plan({ dashboard: d, transactions, categories, model, onCorrect, notify
   useEffect(() => setCuts(suggestedCuts(d)), [d.month, isDemo]);
   useEffect(() => setShown(ROWS_PER_PAGE), [category, search, review]);
   const options = [...new Set([...categories, ...transactions.filter(t => t.kind !== 'income').map(t => t.category)])].filter(c => c !== 'Income');
-  const remaining = Object.entries(d.expected_remaining_by_category);
-  const saved = remaining.reduce((sum, [cat, amount]) => sum + (['Rent', 'Bills'].includes(cat) ? 0 : Math.round(amount * (cuts[cat] || 0) / 100)), 0);
+  const isFixed = (cat: string) => cat === 'Rent' || cat === 'Bills';
+  // Fixed costs are listed after the categories that can be cut.
+  const remaining = Object.entries(d.expected_remaining_by_category).sort(([a], [b]) => Number(isFixed(a)) - Number(isFixed(b)));
+  const firstFixed = remaining.find(([cat]) => isFixed(cat))?.[0];
+  const saved = remaining.reduce((sum, [cat, amount]) => sum + (isFixed(cat) ? 0 : Math.round(amount * (cuts[cat] || 0) / 100)), 0);
   const newForecast = d.forecast.forecast_total - saved;
   const withinBudget = d.budget !== null && newForecast <= d.budget;
   const filtered = transactions.filter(t => (category === 'All categories' || t.category === category) && t.description.toLowerCase().includes(search.toLowerCase()) && (!review || (t.category_source === 'model' && (t.confidence ?? 0) < .95)));
@@ -98,9 +102,9 @@ function Plan({ dashboard: d, transactions, categories, model, onCorrect, notify
         <button className="primary-button" onClick={() => { setCuts(suggestedCuts(d)); notify('Suggested cuts applied. Your forecast has been updated.'); }}>Apply suggested cuts</button>
       </aside>
       <div className="cuts-table-wrap"><table className="cuts-table"><thead><tr><th>Category</th><th>Expected remaining <span>(this month)</span></th><th>Cut</th><th>Save</th></tr></thead><tbody>{remaining.map(([cat, amount]) => {
-        const fixed = cat === 'Rent' || cat === 'Bills';
+        const fixed = isFixed(cat);
         const pct = cuts[cat] || 0;
-        return <tr key={cat} className={`${fixed ? 'fixed-row' : ''} ${cat === 'Rent' ? 'fixed-start' : ''}`}><td>{fixed ? <Icon name={cat === 'Rent' ? 'home' : 'bolt'} size={23} /> : <i className="swatch" style={{ background: cat === 'Transport' ? '#60cde8' : categoryColor(cat) }} />}<span>{cat}</span></td><td>{money(amount)}</td><td><div className="slider-control"><input aria-label={`${cat} spending cut`} type="range" min="0" max="100" step="1" disabled={fixed} value={fixed ? 10 : pct} style={{ '--cut': `${pct}%` } as React.CSSProperties} onChange={e => setCuts({ ...cuts, [cat]: Number(e.target.value) })} /><span className={`cut-value ${fixed ? 'fixed-label' : ''}`}>{fixed ? 'Fixed cost' : `${pct}%`}</span></div></td><td>{fixed ? '' : money(Math.round(amount * pct / 100))}</td></tr>;
+        return <tr key={cat} className={`${fixed ? 'fixed-row' : ''} ${cat === firstFixed ? 'fixed-start' : ''}`}><td>{fixed ? <Icon name={cat === 'Rent' ? 'home' : 'bolt'} size={23} /> : <i className="swatch" style={{ background: cat === 'Transport' ? '#60cde8' : categoryColor(cat) }} />}<span>{cat}</span></td><td>{money(amount)}</td><td><div className="slider-control"><input aria-label={`${cat} spending cut`} type="range" min="0" max="100" step="1" disabled={fixed} value={fixed ? 0 : pct} style={{ '--cut': `${fixed ? 0 : pct}%` } as React.CSSProperties} onChange={e => setCuts({ ...cuts, [cat]: Number(e.target.value) })} /><span className={`cut-value ${fixed ? 'fixed-label' : ''}`}>{fixed ? 'Fixed cost' : `${pct}%`}</span></div></td><td>{fixed ? '' : money(Math.round(amount * pct / 100))}</td></tr>;
       })}</tbody></table></div></div>
       <div className="forecast-summary"><div className="summary-item"><Icon name="bars" size={36} /><div><span>Baseline forecast</span><strong>{money(d.forecast.forecast_total)}</strong></div></div><div className="summary-item"><Icon name="target" size={39} /><div><span>New forecast</span><strong>{money(newForecast)}</strong></div></div><div className="summary-item"><Icon name="piggy" size={39} /><div><span>Total saved</span><strong>{money(saved)}</strong></div></div><div className="summary-status"><span className={`within-budget ${withinBudget ? '' : 'over-budget'}`}><Icon name={withinBudget ? 'check' : 'warning'} size={28} />{withinBudget ? 'Within budget' : d.budget === null ? 'No budget set' : 'Over budget'}</span></div></div>
       <button className="reset-button" onClick={() => { setCuts({}); notify('Sliders reset. Adjust a category to explore your savings.'); }}><Icon name="reset" size={19} />Reset sliders</button>

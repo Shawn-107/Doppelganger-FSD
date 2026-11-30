@@ -23,43 +23,69 @@ ALIASES = {
     "description": ["description", "note", "narration", "details", "particulars", "remarks",
                     "merchant", "transaction details", "transaction remarks"],
     "amount": ["amount", "amt", "transaction amount"],
-    "debit": ["debit", "withdrawal", "withdrawals", "withdrawal amt.", "debit amount", "dr"],
-    "credit": ["credit", "deposit", "deposits", "deposit amt.", "credit amount", "cr"],
+    "debit": ["debit", "withdrawal", "withdrawals", "withdrawal amt.", "withdrawal amount", "debit amount", "dr"],
+    "credit": ["credit", "deposit", "deposits", "deposit amt.", "deposit amount", "credit amount", "cr"],
     "kind": ["income/expense", "type", "transaction type", "dr/cr"],
     "category": ["category"],
     "subcategory": ["subcategory", "sub category"],
 }
 
 
+INCOME_WORDS = {"cr", "credit", "deposit", "income", "transfer-in"}
+EXPENSE_WORDS = {"dr", "debit", "withdrawal", "expense", "transfer-out"}
+MAX_AMOUNT = 1e15
+YEARS = (1970, 2100)
+
+
+def _header(name) -> str:
+    """Lower-case with any bracketed unit removed: 'Withdrawal Amount (INR )' -> 'withdrawal amount'."""
+    return " ".join(re.sub(r"\([^)]*\)", " ", str(name)).lower().split())
+
+
+def _find_all(columns, key) -> list:
+    lookup = {_header(c): c for c in columns}
+    return [lookup[alias] for alias in ALIASES[key] if alias in lookup]
+
+
 def _find(columns, key):
-    lookup = {str(c).strip().lower(): c for c in columns}
-    for alias in ALIASES[key]:
-        if alias in lookup:
-            return lookup[alias]
-    return None
+    found = _find_all(columns, key)
+    return found[0] if found else None
 
 
 def _to_number(series: pd.Series) -> pd.Series:
-    cleaned = series.astype(str).str.replace(r"[^\d.\-]", "", regex=True)
-    return pd.to_numeric(cleaned, errors="coerce")
+    cleaned = series.astype(str).str.replace(r"(?i)rs\.?|inr|/-", "", regex=True)
+    cleaned = cleaned.str.replace(r"[^\d.\-]", "", regex=True).str.rstrip(".-")
+    numbers = pd.to_numeric(cleaned, errors="coerce")
+    return numbers.where(numbers.abs() < MAX_AMOUNT)
 
 
 def _parse_dates(series: pd.Series) -> pd.Series:
     """Year-first dates (2026-09-06) are read as Y-M-D; everything else as day-first (06/09/2026 = 6 Sep)."""
-    s = series.astype(str).str.strip()
+    # Only the calendar date matters. Dropping the time also drops any time zone.
+    s = series.astype(str).str.replace(r"(?:T|\s+)\d{1,2}:\d{2}.*$", "", regex=True).str.strip()
     year_first = s.str.match(r"^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}")
     out = pd.Series(pd.NaT, index=s.index, dtype="datetime64[ns]")
-    if year_first.any():
-        out[year_first] = pd.to_datetime(s[year_first], yearfirst=True, dayfirst=False,
-                                         errors="coerce", format="mixed")
-    if (~year_first).any():
-        out[~year_first] = pd.to_datetime(s[~year_first], dayfirst=True, errors="coerce", format="mixed")
+    for mask, order in ((year_first, {"yearfirst": True, "dayfirst": False}), (~year_first, {"dayfirst": True})):
+        if mask.any():
+            parsed = pd.to_datetime(s[mask], errors="coerce", format="mixed", **order)
+            # Implausible years are bad data, and some do not fit the column's date type.
+            parsed = parsed.where(parsed.dt.year.between(*YEARS))
+            out[mask] = parsed.astype("datetime64[ns]")
     return out
 
 
+def _direction(value: str) -> str:
+    return str(value).strip().lower().rstrip(".")
+
+
 def _is_income(value: str) -> bool:
-    v = str(value).strip().lower()
-    return v.startswith("inc") or v in {"cr", "credit", "deposit", "income"}
+    v = _direction(value)
+    return v.startswith("inc") or v in INCOME_WORDS
+
+
+def _says_direction(value: str) -> bool:
+    v = _direction(value)
+    return _is_income(v) or v.startswith("exp") or v in EXPENSE_WORDS
 
 
 def parse_transactions_csv(data: bytes) -> pd.DataFrame:
@@ -73,7 +99,8 @@ def parse_transactions_csv(data: bytes) -> pd.DataFrame:
     c_amount = _find(raw.columns, "amount")
     c_debit = _find(raw.columns, "debit")
     c_credit = _find(raw.columns, "credit")
-    c_kind = _find(raw.columns, "kind")
+    # A "Type" column often holds the payment method (UPI, NEFT). Use it only if it says which way money moved.
+    c_kind = next((c for c in _find_all(raw.columns, "kind") if raw[c].map(_says_direction).any()), None)
     c_cat = _find(raw.columns, "category")
     c_sub = _find(raw.columns, "subcategory")
 

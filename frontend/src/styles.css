@@ -2621,3 +2621,10 @@ select option {
 .dashboard .plan-bottom-grid {
   align-items:start;
 }
+
+/* Too narrow for the single-row header to hold the date as well. */
+@media(min-width:761px) and (max-width:860px) {
+  .data-date {
+    display:none;
+  }
+}

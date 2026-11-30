@@ -5,6 +5,7 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 
 import httpx2
 import pytest
@@ -36,12 +37,13 @@ def base(tmp_path_factory):
     patch.undo()
 
 
+@contextmanager
 def account(base, email):
-    c = httpx2.Client(base_url=base, timeout=120)
-    r = c.post("/api/auth/register", json={"email": email, "password": "secret123"})
-    assert r.status_code == 200, r.text
-    c.headers["Authorization"] = f"Bearer {r.json()['token']}"
-    return c
+    with httpx2.Client(base_url=base, timeout=120) as c:
+        r = c.post("/api/auth/register", json={"email": email, "password": "secret123"})
+        assert r.status_code == 200, r.text
+        c.headers["Authorization"] = f"Bearer {r.json()['token']}"
+        yield c
 
 
 def test_a_new_account_works_immediately(base):

@@ -4,8 +4,10 @@ import sqlite3
 from contextlib import asynccontextmanager
 from typing import Dict, Optional
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
@@ -32,6 +34,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 bearer = HTTPBearer(auto_error=False)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(_request: Request, exc: RequestValidationError):
+    # Leave out the submitted values: they may be passwords, or numbers JSON cannot represent.
+    detail = [{"loc": list(e["loc"]), "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": detail})
 
 
 def get_conn():
@@ -78,7 +87,7 @@ class CategoryUpdate(BaseModel):
 
 
 class BudgetUpdate(BaseModel):
-    monthly_budget: Optional[float] = Field(default=None, ge=0)
+    monthly_budget: Optional[float] = Field(default=None, ge=0, allow_inf_nan=False)
 
 
 class WhatIfRequest(BaseModel):
