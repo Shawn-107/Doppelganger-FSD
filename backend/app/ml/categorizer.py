@@ -45,7 +45,7 @@ _COMPILED = {cat: [re.compile(r"\b" + re.escape(k) + r"\b") for k in kws] for ca
 
 CONFIDENCE_THRESHOLD = 0.35
 # How alike (cosine similarity, 0-1) a description must be to some labelled one before the model may label it.
-SIMILARITY_THRESHOLD = 0.4  # chosen with scripts/tune_categoriser.py
+SIMILARITY_THRESHOLD = 0.3  # chosen with scripts/tune_categoriser.py
 SOURCE_WEIGHTS = {"user": 3.0, "imported": 1.0, "rule": 0.7}
 
 
