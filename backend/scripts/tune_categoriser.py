@@ -1,13 +1,18 @@
-"""Shows what each similarity threshold costs and gains. Run: python scripts/tune_categoriser.py
+"""Shows what each pair of thresholds costs and gains. Run: python scripts/tune_categoriser.py
 
-Used to choose SIMILARITY_THRESHOLD. Because the threshold was chosen by looking at these datasets, their scores
-at the chosen value are somewhat optimistic.
+Used to choose the categoriser's thresholds. Because they were chosen by looking at these datasets, their scores
+at the chosen values are somewhat optimistic.
 """
 import json
 
 import evaluate_real_data as real  # sets up a temporary database
 from app import db, services
 from app.ml import categorizer
+
+
+# (similarity threshold, probability threshold)
+SETTINGS = [(0.0, 0.35), (0.3, 0.35), (0.4, 0.35), (0.5, 0.35), (0.6, 0.35),
+            (0.0, 0.6), (0.0, 0.8), (0.0, 0.9), (0.4, 0.6), (0.4, 0.8)]
 
 
 def sample_learning_curve(uid):
@@ -42,9 +47,10 @@ def main():
     with db.session() as conn:
         conn.execute("INSERT INTO users (email, password_hash) VALUES ('tune@example.com', 'x')")
     files = {"household": real.download(real.HOUSEHOLD), "moneydata": real.moneydata_csv(real.download(real.MONEYDATA))}
-    for threshold in (0.0, 0.3, 0.4, 0.5, 0.6, 0.7):
-        categorizer.SIMILARITY_THRESHOLD = threshold
-        result = {"threshold": threshold, "sample_accuracy_by_corrections": sample_learning_curve(1)}
+    for similarity, confidence in SETTINGS:
+        categorizer.SIMILARITY_THRESHOLD, categorizer.CONFIDENCE_THRESHOLD = similarity, confidence
+        result = {"similarity": similarity, "confidence": confidence,
+                  "sample_accuracy_by_corrections": sample_learning_curve(1)}
         for name, raw in files.items():
             parsed = real.parse_transactions_csv(raw)
             later = real.categoriser_on_later_rows(parsed[parsed["kind"] == "expense"])
