@@ -1,0 +1,86 @@
+export interface Transaction {
+  id: number;
+  date: string;
+  description: string;
+  amount: number;
+  kind: string;
+  category: string;
+  category_source: string;
+  confidence?: number;
+}
+
+export interface Dashboard {
+  empty: boolean;
+  as_of: string;
+  month: string;
+  budget: number | null;
+  forecast: {
+    day_of_month: number;
+    days_in_month: number;
+    spent_so_far: number;
+    forecast_total: number;
+    forecast_low: number;
+    forecast_high: number;
+    budget_cross_day: number | null;
+    suggested_daily_limit: number | null;
+    months_used: number;
+    path: { day: number; actual: number | null; projected: number | null }[];
+  };
+  monthly_totals: { month: string; spent: number }[];
+  category_this_month: { category: string; amount: number; share: number }[];
+  expected_remaining_by_category: Record<string, number>;
+  anomalies: { id: number; date: string; description: string; category: string; amount: number; times_typical: number; reason: string }[];
+  insights: { insights: { title: string; detail: string; effect_ratio: number; driver: string }[]; note?: string };
+  recommendation: { suggestions: { category: string; suggested_cut_percent: number }[] };
+}
+
+export interface ModelStatus {
+  user_corrections: number;
+  cv_accuracy: number | null;
+  by_source: Record<string, number>;
+}
+
+export const colors: Record<string, string> = {
+  Food: '#b35df4', Shopping: '#f570ba', Groceries: '#63e77c', Transport: '#599df3',
+  Entertainment: '#ffc34d', Other: '#a8a5bd', Health: '#4fd276', Rent: '#b3a8c8', Bills: '#b3a8c8', Income: '#74ea79',
+};
+export const categoryColor = (category: string) => colors[category] || '#a8a5bd';
+export const money = (value: number) => `₹${Math.round(value).toLocaleString('en-IN')}`;
+export const dateLabel = (date: string, year = true) => new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', {
+  day: '2-digit', month: 'short', ...(year ? { year: 'numeric' } : {}),
+});
+
+export const demoTransactions: Transaction[] = [
+  { id: 1, date: '2026-11-14', description: 'SWIGGY ORDER', amount: 842, kind: 'expense', category: 'Food', category_source: 'model', confidence: .94 },
+  { id: 2, date: '2026-11-12', description: 'IRCTC', amount: 3240, kind: 'expense', category: 'Transport', category_source: 'rule', confidence: 1 },
+  { id: 3, date: '2026-11-10', description: 'APOLLO HOSPITALS', amount: 5800, kind: 'expense', category: 'Health', category_source: 'user', confidence: 1 },
+  { id: 4, date: '2026-11-08', description: 'AMAZON LAPTOP BAG', amount: 4299, kind: 'expense', category: 'Shopping', category_source: 'imported', confidence: 1 },
+  { id: 5, date: '2026-11-01', description: 'SALARY CREDIT', amount: 80000, kind: 'income', category: 'Income', category_source: 'imported', confidence: 1 },
+];
+const actual = [0, 4200, 7600, 9300, 11100, 15100, 16800, 17900, 21800, 23800, 26600, 33000, 37200, 42300];
+export const demoDashboard: Dashboard = {
+  empty: false, as_of: '2026-11-14', month: '2026-11', budget: 75000,
+  forecast: {
+    day_of_month: 14, days_in_month: 30, spent_so_far: 42300, forecast_total: 78000,
+    forecast_low: 74000, forecast_high: 82000, budget_cross_day: 24, suggested_daily_limit: 1150, months_used: 6,
+    path: Array.from({ length: 30 }, (_, i) => ({ day: i + 1, actual: i < 14 ? actual[i] : null, projected: i >= 14 ? 42300 + (78000 - 42300) * (i - 13) / 16 : null })),
+  },
+  monthly_totals: [54000, 60000, 48000, 70000, 65000, 42300].map((spent, i) => ({ month: `2026-${String(i + 6).padStart(2, '0')}`, spent })),
+  category_this_month: [
+    { category: 'Food', amount: 12690, share: .30 }, { category: 'Shopping', amount: 8460, share: .20 },
+    { category: 'Groceries', amount: 7190, share: .17 }, { category: 'Transport', amount: 5070, share: .12 },
+    { category: 'Entertainment', amount: 3380, share: .08 }, { category: 'Other', amount: 5510, share: .13 },
+  ],
+  expected_remaining_by_category: { Food: 7400, Groceries: 4800, Transport: 2600, Shopping: 5200, Entertainment: 2400, Other: 6000, Rent: 22000, Bills: 7200 },
+  anomalies: [
+    { ...demoTransactions[1], times_typical: 3.1, reason: 'Higher than usual' },
+    { ...demoTransactions[2], times_typical: 4.2, reason: 'Unusual medical bill' },
+    { ...demoTransactions[3], times_typical: 3.6, reason: 'Large purchase' },
+  ],
+  insights: { insights: [
+    { title: 'Your weekend spending is 2.9× higher than weekdays.', detail: 'Your weekend spending is 2.9× higher than weekdays.', effect_ratio: 2.9, driver: 'dow' },
+    { title: 'Spending rises after payday', detail: '~34% increase in the 3 days after salary credit.', effect_ratio: 1.34, driver: 'days_since_payday' },
+  ] },
+  recommendation: { suggestions: Object.entries({ Food: 10, Groceries: 10, Transport: 10, Shopping: 25, Entertainment: 20, Other: 10 }).map(([category, suggested_cut_percent]) => ({ category, suggested_cut_percent })) },
+};
+export const demoModel: ModelStatus = { user_corrections: 24, cv_accuracy: .92, by_source: { model: 56, rule: 18, imported: 10, user: 16 } };

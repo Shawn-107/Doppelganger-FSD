@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+*.db
+node_modules/
+dist/
+.env
+*.tsbuildinfo
+frontend/.qa/

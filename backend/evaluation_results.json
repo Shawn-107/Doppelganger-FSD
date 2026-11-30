@@ -1,0 +1,168 @@
+{
+  "categoriser_by_source_at_0_corrections": {
+    "model": 0.081,
+    "rule": 1.0
+  },
+  "categoriser_accuracy_vs_corrections": {
+    "0": 0.768,
+    "5": 0.845,
+    "10": 0.894,
+    "14": 1.0
+  },
+  "forecast_backtest": [
+    {
+      "month": "2026-08",
+      "as_of_day": 10,
+      "forecast": 63068.28,
+      "actual": 64501.91,
+      "pct_error": 2.2
+    },
+    {
+      "month": "2026-08",
+      "as_of_day": 15,
+      "forecast": 68422.57,
+      "actual": 64501.91,
+      "pct_error": 6.1
+    },
+    {
+      "month": "2026-08",
+      "as_of_day": 20,
+      "forecast": 64073.05,
+      "actual": 64501.91,
+      "pct_error": 0.7
+    },
+    {
+      "month": "2026-09",
+      "as_of_day": 10,
+      "forecast": 64018.09,
+      "actual": 53996.44,
+      "pct_error": 18.6
+    },
+    {
+      "month": "2026-09",
+      "as_of_day": 15,
+      "forecast": 60223.61,
+      "actual": 53996.44,
+      "pct_error": 11.5
+    },
+    {
+      "month": "2026-09",
+      "as_of_day": 20,
+      "forecast": 57270.76,
+      "actual": 53996.44,
+      "pct_error": 6.1
+    },
+    {
+      "month": "2026-10",
+      "as_of_day": 10,
+      "forecast": 58477.14,
+      "actual": 61677.71,
+      "pct_error": 5.2
+    },
+    {
+      "month": "2026-10",
+      "as_of_day": 15,
+      "forecast": 68305.76,
+      "actual": 61677.71,
+      "pct_error": 10.7
+    },
+    {
+      "month": "2026-10",
+      "as_of_day": 20,
+      "forecast": 65123.48,
+      "actual": 61677.71,
+      "pct_error": 5.6
+    }
+  ],
+  "forecast_mape_percent": 7.4,
+  "naive_run_rate_mape_percent": 65.7,
+  "anomalies_flagged": [
+    {
+      "date": "2026-09-06",
+      "description": "UPI/IRCTC TRAVEL BOOKING/712118",
+      "amount": 6400.0,
+      "reason": "40.0x your typical Transport spend (typical 160)"
+    },
+    {
+      "date": "2026-07-19",
+      "description": "UPI/APOLLO HOSPITALS/896129",
+      "amount": 12500.0,
+      "reason": "14.7x your typical Health spend (typical 848)"
+    },
+    {
+      "date": "2026-10-11",
+      "description": "UPI/AMAZON LAPTOP BAG/605871",
+      "amount": 8999.0,
+      "reason": "4.9x your typical Shopping spend (typical 1,819)"
+    }
+  ],
+  "planted_anomalies_found": "3/3",
+  "insights": {
+    "insights": [
+      {
+        "title": "You spend 2.9x more on weekends",
+        "detail": "Average 2,205 per weekend day versus 755 on weekdays. Most of the extra comes from Food.",
+        "effect_ratio": 2.92,
+        "top_category": "Food",
+        "pattern": "weekends",
+        "driver": "dow",
+        "importance": 0.252
+      },
+      {
+        "title": "Your spending jumps 2.4x right after payday",
+        "detail": "Average 2,231 per day in the first 5 days after payday (around day 1) versus 929 for the rest of the month. Most of the extra comes from Shopping.",
+        "effect_ratio": 2.4,
+        "top_category": "Shopping",
+        "pattern": "the first 5 days after payday (around day 1)",
+        "driver": "days_since_payday",
+        "importance": 0.087
+      }
+    ],
+    "cv_r2": 0.106,
+    "days_analysed": 167,
+    "payday_detected": 1,
+    "note": null
+  },
+  "forecast_now": {
+    "as_of": "2026-11-14",
+    "month": "2026-11",
+    "day_of_month": 14,
+    "days_in_month": 30,
+    "spent_so_far": 35783.94,
+    "forecast_total": 48643.44,
+    "forecast_low": 44659.02,
+    "forecast_high": 57309.11,
+    "budget": 57500.0,
+    "budget_status": "on track",
+    "budget_cross_day": null,
+    "suggested_daily_limit": 1357.25,
+    "method": "learned spending curve from 5 previous month(s)",
+    "months_used": 5
+  },
+  "recommendation": {
+    "status": "on track",
+    "amount_over_budget": null,
+    "total_saves": 937.5,
+    "achievable": null,
+    "suggestions": [
+      {
+        "category": "Food",
+        "expected_remaining": 5568.36,
+        "suggested_cut_percent": 10.0,
+        "saves": 556.84
+      },
+      {
+        "category": "Groceries",
+        "expected_remaining": 2365.59,
+        "suggested_cut_percent": 10.0,
+        "saves": 236.56
+      },
+      {
+        "category": "Transport",
+        "expected_remaining": 1441.03,
+        "suggested_cut_percent": 10.0,
+        "saves": 144.1
+      }
+    ]
+  }
+}
