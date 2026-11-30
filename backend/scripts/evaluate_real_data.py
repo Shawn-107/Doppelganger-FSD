@@ -185,6 +185,16 @@ def without_labels(raw, truth, uid):
     result = {"labelled_by_rules_pct": round(float(share.get("rule", 0)), 1),
               "shown_as_other_pct": round(float((got["category"] == "Other").mean() * 100), 1)}
     expected = truth["category"].str.strip().str.title().map(RULE_EQUIVALENT)
+    # Rows come back in the order they were imported, so they line up with the file's own labels.
+    wanted = expected[truth["kind"] == "expense"].to_numpy()
+    known = pd.notna(wanted)
+    if known.any():
+        assert list(got["description"]) == list(truth[truth["kind"] == "expense"]["description"])
+        by_model = known & (got["category_source"] == "model").to_numpy()
+        result["final_label_correct_on_comparable_pct"] = round(
+            float((got["category"].to_numpy()[known] == wanted[known]).mean() * 100), 1)
+        result["model_guess_correct_on_comparable_pct"] = round(
+            float((got["category"].to_numpy()[by_model] == wanted[by_model]).mean() * 100), 1)
     matched = frame.assign(expected=expected.to_numpy())
     matched = matched[(matched["kind"] == "expense") & matched["expected"].notna()]
     ruled = matched["description"].map(rule_category)
