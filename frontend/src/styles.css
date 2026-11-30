@@ -2593,3 +2593,31 @@ select option {
   color:var(--muted);
   font-size:13px;
 }
+
+/* Account data has longer text and more categories than the demo, so panels grow to fit it. */
+.dashboard.overview .insights-panel {
+  height:auto;
+  min-height:140px;
+}
+
+.dashboard.overview .charts-grid .panel,.dashboard.overview .category-chart {
+  height:auto;
+}
+
+.dashboard.overview .charts-grid .panel {
+  min-height:184px;
+}
+
+.dashboard.overview .category-chart {
+  min-height:149px;
+}
+
+.stat-card .edit-budget {
+  left:auto;
+  right:10px;
+  top:8px;
+}
+
+.dashboard .plan-bottom-grid {
+  align-items:start;
+}

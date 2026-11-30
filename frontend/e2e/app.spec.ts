@@ -49,6 +49,18 @@ test('new account: empty state, sample data, corrections, budget and sign-out', 
   await expect(page.locator('.insight-card')).not.toHaveCount(0);
   await expect(page.locator('.unusual-table tbody tr')).not.toHaveCount(0);
   await shot(page, '04-account-overview');
+  for (const panel of ['.insights-panel', '.categories-panel']) {
+    const hidden = await page.locator(panel).evaluate(element => element.scrollHeight - element.clientHeight);
+    expect(hidden, `${panel} cuts off its content`).toBeLessThanOrEqual(1);
+  }
+  const amount = (await page.locator('.stat-card', { hasText: 'Budget' }).locator('.stat-value').evaluate(element => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getBoundingClientRect().toJSON();
+  }));
+  const pencil = (await page.locator('.edit-budget').boundingBox())!;
+  const overlaps = pencil.x < amount.right && pencil.x + pencil.width > amount.left && pencil.y < amount.bottom && pencil.y + pencil.height > amount.top;
+  expect(overlaps, 'the edit button covers the budget amount').toBe(false);
 
   await page.getByRole('tab', { name: 'Plan & Adapt' }).click();
   await expect(page.getByText('Showing 100 of 347 transactions')).toBeVisible();

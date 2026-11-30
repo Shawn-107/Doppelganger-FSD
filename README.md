@@ -14,11 +14,20 @@ end, flags unusual spends, and recommends what to cut. Built for the "Digital Do
 | Adapt | Every category correction retrains the categoriser and re-labels similar transactions |
 
 ## Status
-- Backend (FastAPI + SQLite + ML): done, tested
-- Frontend (React + TypeScript dashboard): Overview and Plan & Adapt screens implemented
-- Deployment: not done yet
+- Backend (FastAPI + SQLite + ML): done, with unit and API tests
+- Frontend (React + TypeScript dashboard): Overview and Plan & Adapt screens, with browser tests
+- Deployment: packaged as a Docker container and checked in CI; not hosted anywhere yet
+- Real bank data: untested (see [Data](#data))
 
-## Run the frontend
+## Run locally
+Start the backend:
+```bash
+cd backend
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+# API docs: http://localhost:8000/docs
+```
+Then the frontend, in a second terminal:
 ```bash
 cd frontend
 npm install
@@ -28,32 +37,42 @@ npm run dev
 On Windows PowerShell, use `npm.cmd` if the execution policy blocks `npm.ps1`.
 
 The frontend opens with the reference demo data. Switch between **Overview** and **Plan & Adapt**
-using the header tabs. Charts, budget editing, category corrections, transaction search/filters,
-and savings sliders are interactive. Demo budget and transaction corrections persist in this browser.
+using the header tabs. Demo budget and transaction corrections persist in this browser.
 
-To use real data, start the backend below, then choose **More options → Connect to backend**
-in the frontend. Sign in or create an account and use **Upload data** to import a CSV.
-Vite forwards `/api` requests to `http://127.0.0.1:8000`; authentication is stored for the browser session.
-Run `npm run build` for the production bundle, and `npm run preview` to preview it.
-When deploying the frontend separately, configure your server to forward `/api` to the backend.
+To use your own data, choose **More options → Connect to backend**, create an account, then upload a CSV
+or choose **Try sample data**. Vite forwards `/api` requests to `http://127.0.0.1:8000`; sign-in lasts for the
+browser session.
 
-## Run the backend
+## Deploy
+One container serves both the API and the frontend:
 ```bash
-cd backend
-pip install -r requirements.txt
-python scripts/make_sample_data.py      # regenerate the bundled synthetic CSVs (optional)
-uvicorn app.main:app --reload --port 8000
-# API docs: http://localhost:8000/docs
+docker build -t doppelganger .
+docker run -p 8000:8000 -v doppel-data:/data doppelganger
+# http://localhost:8000
 ```
-Set `DOPPEL_SECRET` to a long random string before deploying. Optional: `DOPPEL_DB` (database path),
-`DOPPEL_CORS` (comma-separated allowed origins).
+The `/data` volume holds the database and the sign-in secret. Without a persistent volume, accounts and data
+are lost when the container is replaced. Put the container behind HTTPS before real use.
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `DOPPEL_SECRET` | Key that signs login tokens | Random, generated once and saved as `secret.key` beside the database |
+| `DOPPEL_DB` | Database path | `backend/data/doppel.db` (`/data/doppel.db` in the container) |
+| `DOPPEL_CORS` | Comma-separated origins allowed to call the API from another site | The local dev server |
+| `DOPPEL_STATIC` | Folder of the built frontend | `frontend/dist` |
+| `PORT` | Port the container listens on | `8000` |
 
 ## Tests and evaluation
 ```bash
 cd backend
-pytest -q                          # 19 tests: ingest, auth, categoriser, forecast, anomalies, insights, what-if
+pytest -q                          # ingest, ML modules and API routes
 python scripts/evaluate_ml.py      # measures each model against planted ground truth -> evaluation_results.json
+
+cd ../frontend
+npm run build
+npx playwright install chromium    # first time only
+npm run test:e2e                   # browser tests against the real backend
 ```
+GitHub Actions runs all of these on every push to `main`, and also builds and starts the container.
 
 ## CSV format
 Needs a date and an amount. Everything else is optional.
@@ -62,22 +81,25 @@ Needs a date and an amount. Everything else is optional.
 - Dates: `2026-09-06` is read year-first; `06/09/2026` is read day-first (6 September).
 - Amount sign: if any amounts are negative, negative = expense and positive = income. If all amounts are positive,
   every row is an expense unless an Income/Expense column says otherwise.
+- Maximum file size: 5 MB. Uploading the same file twice adds its rows twice unless **Replace existing
+  transactions** is ticked.
 
 ## API
 | Method | Path | Purpose |
 |---|---|---|
+| GET | `/api/health` | Status check |
 | POST | `/api/auth/register`, `/api/auth/login` | Returns a JWT |
 | GET | `/api/me` | Current user |
 | POST | `/api/transactions/upload` | Multipart `file`, optional `replace=true` |
-| POST | `/api/demo/load?variant=bank\|labelled` | Load the bundled synthetic sample |
-| GET | `/api/transactions` | Filters: `month=YYYY-MM`, `category`, `q`, `limit`, `offset` |
+| POST | `/api/demo/load?variant=bank\|labelled` | Load the bundled synthetic sample (replaces your transactions) |
+| GET | `/api/transactions` | Filters: `month=YYYY-MM`, `category`, `q`, `limit` (max 500), `offset` |
 | PATCH | `/api/transactions/{id}` | `{"category": "Food"}` — correct a label; retrains the model |
 | DELETE | `/api/transactions` | Remove all of the user's transactions |
 | GET | `/api/dashboard` | Forecast, category split, anomalies, insights, recommendations |
 | POST | `/api/whatif` | `{"cuts": {"Food": 20}}` — percent cuts to expected remaining spend |
 | PUT | `/api/budget` | `{"monthly_budget": 40000}` |
 | GET | `/api/ml/status` | Label sources, user corrections, cross-validated categoriser accuracy |
-| GET | `/api/categories` | Distinct expense categories |
+| GET | `/api/categories` | Built-in expense categories plus any in your data |
 
 All routes except `/api/health` and the auth routes need `Authorization: Bearer <token>`.
 
@@ -98,11 +120,13 @@ All routes except `/api/health` and the auth routes need `Authorization: Bearer 
 ## Results on the bundled sample (synthetic data)
 The sample has planted behaviour, so these show the models can recover real signal. They are **not** evidence of
 accuracy on real bank data.
-- Anomalies: 3 of 3 planted one-off purchases found, 0 false positives
+- Anomalies: all 3 planted one-off purchases found
 - Forecast: 7.4% average error across 9 backtests (3 months × day 10/15/20); a plain run-rate gets 65.7%,
   because rent lands early in the month
 - Categoriser: rule-labelled rows 100% correct. Unknown merchants start as "Other"; after 5 corrections overall
-  accuracy is 84.5%, after 10 it is 89.4%, after 14 it is 100% (the sample has only ~10 unknown merchants)
+  accuracy is 84.5%, after 10 it is 89.4%, after 14 it is 100% (the sample has only ~10 unknown merchants).
+  The "Categoriser accuracy" shown in the app is cross-validated on rows already labelled by rules, imports and
+  you, so it reads higher than accuracy on unseen merchants.
 - Insights: found weekends ≈ 2.9x (extra from Food) and post-payday ≈ 2.4x (extra from Shopping). Cross-validated
   R² of the daily model is 0.11, which is low because single days are noisy. The insight is about a pattern, not
   about predicting any one day.

@@ -42,7 +42,7 @@ export interface ModelStatus {
 
 export const colors: Record<string, string> = {
   Food: '#b35df4', Shopping: '#f570ba', Groceries: '#63e77c', Transport: '#599df3',
-  Entertainment: '#ffc34d', Other: '#a8a5bd', Health: '#4fd276', Rent: '#b3a8c8', Bills: '#b3a8c8', Income: '#74ea79',
+  Entertainment: '#ffc34d', Other: '#a8a5bd', Health: '#2fae9a', Rent: '#7c6fe0', Bills: '#d6d162', Income: '#74ea79',
   Education: '#4fd6c4', Subscriptions: '#ff8a65',
 };
 /** Offered in the demo. A connected account gets its list from the backend. */
