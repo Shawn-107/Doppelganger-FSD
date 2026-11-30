@@ -7,6 +7,7 @@ import random
 import statistics
 import sys
 
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
@@ -130,6 +131,25 @@ def test_absurdly_long_amounts_are_skipped():
     rows = ["Date,Amount", "2026-07-01," + "9" * 400, "2026-07-02," + "9" * 30, "2026-07-03,5"]
     df = parse_transactions_csv("\n".join(rows).encode())
     assert list(df["amount"]) == [5]
+
+
+def test_transaction_description_column_is_read():
+    df = parse_transactions_csv(b"Transaction Date,Transaction Description,Debit Amount,Credit Amount,Category\n"
+                                b"01/07/2026,LIDL GB,15.02,,Groceries\n")
+    assert df.loc[0, "description"] == "LIDL GB"
+
+
+def test_amounts_in_scientific_notation():
+    df = parse_transactions_csv(b"Date,Amount\n2026-07-01,7.0000000000000007E-2\n2026-07-02,1.5e3\n")
+    assert list(df["amount"]) == pytest.approx([0.07, 1500])
+
+
+def test_weekdays_only_spending_is_described_sensibly(client):
+    days = pd.bdate_range("2026-01-01", "2026-07-31")
+    rows = [f"{d:%Y-%m-%d},SHOP,{100 + d.day}" for d in days]
+    upload(client, "\n".join(["Date,Description,Amount"] + rows))
+    titles = [i["title"] for i in dashboard(client)["insights"]["insights"]]
+    assert "Almost none of your spending is dated on weekends" in titles
 
 
 def test_validation_errors_do_not_echo_passwords(client):

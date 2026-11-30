@@ -21,7 +21,7 @@ import pandas as pd
 ALIASES = {
     "date": ["date", "transaction date", "txn date", "value date", "posted date", "tran date"],
     "description": ["description", "note", "narration", "details", "particulars", "remarks",
-                    "merchant", "transaction details", "transaction remarks"],
+                    "merchant", "transaction details", "transaction remarks", "transaction description"],
     "amount": ["amount", "amt", "transaction amount"],
     "debit": ["debit", "withdrawal", "withdrawals", "withdrawal amt.", "withdrawal amount", "debit amount", "dr"],
     "credit": ["credit", "deposit", "deposits", "deposit amt.", "deposit amount", "credit amount", "cr"],
@@ -55,7 +55,9 @@ def _find(columns, key):
 def _to_number(series: pd.Series) -> pd.Series:
     cleaned = series.astype(str).str.replace(r"(?i)rs\.?|inr|/-", "", regex=True)
     cleaned = cleaned.str.replace(r"[^\d.\-]", "", regex=True).str.rstrip(".-")
-    numbers = pd.to_numeric(cleaned, errors="coerce")
+    # Plain numbers first: stripping letters would break scientific notation such as 7E-2.
+    plain = pd.to_numeric(series.astype(str).str.strip(), errors="coerce")
+    numbers = plain.fillna(pd.to_numeric(cleaned, errors="coerce"))
     return numbers.where(numbers.abs() < MAX_AMOUNT)
 
 

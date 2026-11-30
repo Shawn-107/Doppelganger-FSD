@@ -54,7 +54,7 @@ function Overview({ dashboard: d, onBudget, isDemo }: { dashboard: Dashboard; on
     <section className="panel insights-panel"><h2><Icon name="sparkles" />What your twin noticed</h2>
       <div className="insights-grid">{insights.length ? insights.map((insight, i) => <article className="insight-card" key={insight.driver}>
         <span className="insight-tag">{insight.driver === 'dow' ? 'Day of week' : insight.driver === 'days_since_payday' ? 'Payday effect' : 'Spending pattern'}</span>
-        <div className={`insight-visual ${i === 0 ? 'ratio' : ''}`}>{i === 0 ? `${insight.effect_ratio.toFixed(1)}×` : <Icon name="coins" size={49} />}</div>
+        <div className={`insight-visual ${i === 0 && insight.effect_ratio >= 0.05 ? 'ratio' : ''}`}>{i === 0 && insight.effect_ratio >= 0.05 ? `${insight.effect_ratio.toFixed(1)}×` : <Icon name="coins" size={49} />}</div>
         <div className="insight-copy">{i === 0 ? <p>{isDemo ? <>Your weekend spending is 2.9×<br className="desktop-break" /> higher than weekdays.</> : insight.title}</p> : <><h3>{insight.title}</h3><p>{insight.detail}</p></>}</div>
       </article>) : <p className="empty-state">{d.insights.note || 'Your twin is learning. Upload more history to discover spending patterns.'}</p>}</div>
     </section>

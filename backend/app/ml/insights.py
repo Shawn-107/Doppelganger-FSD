@@ -64,9 +64,16 @@ def _describe(feature: str, daily: pd.DataFrame, exp: pd.DataFrame, payday: Opti
         ratio = spend[weekend].mean() / max(spend[~weekend].mean(), 1e-9)
         if ratio >= 1.25 or ratio <= 0.8:
             mask, label = weekend, "weekends"
-            title = f"You spend {ratio:.1f}x more on weekends" if ratio >= 1 else f"You spend {1 / ratio:.1f}x less on weekends"
+            if ratio < 0.05:  # "N times less" is meaningless, or infinite, when there is next to nothing
+                title = "Almost none of your spending is dated on weekends"
+            elif ratio >= 1:
+                title = f"You spend {ratio:.1f}x more on weekends"
+            else:
+                title = f"You spend {1 / ratio:.1f}x less on weekends"
             detail = (f"Average {spend[weekend].mean():,.0f} per weekend day versus "
                       f"{spend[~weekend].mean():,.0f} on weekdays.")
+            if ratio < 0.05:
+                detail += " Some banks date weekend payments on the next working day."
         else:
             by_dow = spend.groupby(daily["dow"]).mean()
             best = int(by_dow.idxmax())
