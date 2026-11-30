@@ -2827,3 +2827,9 @@ select option {
     font-size:11px;
   }
 }
+
+@media(max-width:400px) {
+  .dashboard .insight-visual.ratio {
+    font-size:40px;
+  }
+}

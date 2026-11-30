@@ -31,9 +31,10 @@ os.environ["DOPPEL_DB"] = os.path.join(tempfile.mkdtemp(), "real.db")
 from app import db, services  # noqa: E402
 from app.ingest import parse_transactions_csv  # noqa: E402
 from app.ml.anomaly import detect_anomalies  # noqa: E402
-from app.ml.categorizer import Categorizer, clean_text, rule_category  # noqa: E402
+from app.ml.categorizer import TRANSFERS, Categorizer, clean_text, rule_category  # noqa: E402
 from app.ml.forecast import forecast_month  # noqa: E402
 from app.ml.insights import driver_insights  # noqa: E402
+from app.ml.twin import twin_history  # noqa: E402
 from app.ml.whatif import recommend, remaining_by_category  # noqa: E402
 
 HOUSEHOLD = ("https://raw.githubusercontent.com/Rayyan9477/Household-Transactions-Analysis-and-Clustering/HEAD/"
@@ -43,8 +44,6 @@ MONEYDATA = ("https://data.mendeley.com/public-files/datasets/dnxtg6n4rv/files/"
              "36b3d359-2491-4282-850f-3f03e00fbfe3/file_downloaded",
              "716eaf9ad4a3cf60dc9c9c8a20ed9a917c545a1b5f139f40ed91d2104faa3ff7")
 SHEET_NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
-# Money moved into savings or investments is not consumption. Each set is also scored without it.
-TRANSFER_CATEGORIES = {"Savings", "Investment", "Account Transfer"}
 # MoneyData's own categories that have a clear equivalent among the app's keyword-rule categories.
 RULE_EQUIVALENT = {"Groceries": "Groceries", "Dine Out": "Food", "Bills": "Bills", "Travel": "Transport",
                    "Entertainment": "Entertainment", "Amazon": "Shopping", "Clothes": "Shopping",
@@ -227,7 +226,7 @@ def every_month_end(exp, inc):
         fc = forecast_month(past, as_of, 1000.0)
         remaining = remaining_by_category(past, as_of, fc["forecast_total"], fc["spent_so_far"])
         json.dumps([fc, remaining, recommend(remaining, fc["forecast_total"], 1000.0), detect_anomalies(past),
-                    driver_insights(past, inc[inc["date"] <= as_of])], allow_nan=False)
+                    driver_insights(past, inc[inc["date"] <= as_of]), twin_history(past, as_of)], allow_nan=False)
         checked += 1
     return checked
 
@@ -253,26 +252,26 @@ def evaluate(name, raw, uid):
         json.dumps(dashboard, allow_nan=False)
         result["dashboard_seconds"] = round(time.time() - start, 1)
         result["app_shown_categoriser_accuracy"] = services.ml_status(conn, uid)["cv_accuracy"]
-    exp, inc = df[df["kind"] == "expense"], df[df["kind"] == "income"]
-    spending = exp[~exp["category"].str.strip().str.title().isin(TRANSFER_CATEGORIES)]
-    if name == "household":
-        moved = parse_transactions_csv(raw.replace(b",Transfer-Out,", b",Income,"))
-        keys = set(map(tuple, moved[moved["kind"] == "expense"][["date", "description", "amount"]].values))
-        spending = spending[[(d.strftime("%Y-%m-%d"), s, a) in keys for d, s, a in
-                             zip(spending["date"], spending["description"], spending["amount"])]]
+    # Spending as the app counts it: transfers, savings and investments are left out.
+    every_expense = df[df["kind"] == "expense"]
+    exp = every_expense[every_expense["category"] != TRANSFERS]
+    inc = df[(df["kind"] == "income") & (df["category"] != TRANSFERS)]
     result["transfers_share_of_expense_pct"] = round(
-        100 * (1 - float(spending["amount"].sum() / exp["amount"].sum())), 1)
-    result["forecast_as_imported"] = backtest(exp)
-    result["forecast_without_transfers"] = backtest(spending)
+        100 * (1 - float(exp["amount"].sum() / every_expense["amount"].sum())), 1)
+    result["forecast"] = backtest(exp)
+    result["forecast_if_transfers_were_counted"] = backtest(every_expense)
+    panel = dashboard["twin_history"]
+    result["twin_panel"] = {"months": len(panel["months"]), "twin_miss_pct": panel["twin_miss_pct"],
+                            "usual_miss_pct": panel["usual_miss_pct"]}
     result["categoriser_on_later_rows"] = categoriser_on_later_rows(expenses)
     result["without_category_column"] = without_labels(raw, parsed, uid)
-    middle = spending["date"].min() + (spending["date"].max() - spending["date"].min()) / 2
+    middle = exp["date"].min() + (exp["date"].max() - exp["date"].min()) / 2
     result["insights"] = {
-        "all_history": insight_summary(spending, inc),
-        "first_half": insight_summary(spending[spending["date"] <= middle], inc[inc["date"] <= middle]),
-        "second_half": insight_summary(spending[spending["date"] > middle], inc[inc["date"] > middle]),
+        "all_history": insight_summary(exp, inc),
+        "first_half": insight_summary(exp[exp["date"] <= middle], inc[inc["date"] <= middle]),
+        "second_half": insight_summary(exp[exp["date"] > middle], inc[inc["date"] > middle]),
     }
-    anomalies = detect_anomalies(spending)
+    anomalies = detect_anomalies(exp)
     result["unusual_spends"] = [{"category": a["category"], "times_typical": a["times_typical"]} for a in anomalies]
     result["month_ends_checked"] = every_month_end(exp, inc)
     return result
