@@ -13,92 +13,12 @@
       "expense_total": 3728171.43
     },
     "distinct_descriptions": 1102,
-    "description_is_just_the_category_pct": 10.5,
-    "import_seconds": 4.6,
-    "dashboard_seconds": 0.7,
-    "app_shown_categoriser_accuracy": 0.8450973854574756,
+    "description_is_just_the_category_pct": 4.5,
+    "import_seconds": 5.6,
+    "dashboard_seconds": 2.2,
+    "app_shown_categoriser_accuracy": 0.8462199312714777,
     "transfers_share_of_expense_pct": 54.8,
-    "forecast_as_imported": {
-      "months_tested": 41,
-      "forecasts": 123,
-      "twin": {
-        "median_error_pct": 14.9,
-        "mean_error_pct": 19.6
-      },
-      "run_rate": {
-        "median_error_pct": 53.4,
-        "mean_error_pct": 67.8
-      },
-      "typical_month": {
-        "median_error_pct": 27.6,
-        "mean_error_pct": 40.4
-      },
-      "actual_inside_forecast_range_pct": 58.5,
-      "twin_beats_typical_month_pct": 69.1,
-      "last_12_months_at_day_15": [
-        {
-          "month": "2017-09",
-          "twin_predicted": 48015,
-          "you_spent": 48419
-        },
-        {
-          "month": "2017-10",
-          "twin_predicted": 235804,
-          "you_spent": 221532
-        },
-        {
-          "month": "2017-11",
-          "twin_predicted": 47349,
-          "you_spent": 93484
-        },
-        {
-          "month": "2017-12",
-          "twin_predicted": 176657,
-          "you_spent": 594914
-        },
-        {
-          "month": "2018-01",
-          "twin_predicted": 111952,
-          "you_spent": 236178
-        },
-        {
-          "month": "2018-02",
-          "twin_predicted": 112722,
-          "you_spent": 117922
-        },
-        {
-          "month": "2018-03",
-          "twin_predicted": 49601,
-          "you_spent": 46440
-        },
-        {
-          "month": "2018-04",
-          "twin_predicted": 79361,
-          "you_spent": 73840
-        },
-        {
-          "month": "2018-05",
-          "twin_predicted": 75058,
-          "you_spent": 77213
-        },
-        {
-          "month": "2018-06",
-          "twin_predicted": 39287,
-          "you_spent": 74711
-        },
-        {
-          "month": "2018-07",
-          "twin_predicted": 60624,
-          "you_spent": 93238
-        },
-        {
-          "month": "2018-08",
-          "twin_predicted": 47776,
-          "you_spent": 57849
-        }
-      ]
-    },
-    "forecast_without_transfers": {
+    "forecast": {
       "months_tested": 40,
       "forecasts": 120,
       "twin": {
@@ -178,20 +98,112 @@
         }
       ]
     },
+    "forecast_if_transfers_were_counted": {
+      "months_tested": 41,
+      "forecasts": 123,
+      "twin": {
+        "median_error_pct": 14.9,
+        "mean_error_pct": 19.6
+      },
+      "run_rate": {
+        "median_error_pct": 53.4,
+        "mean_error_pct": 67.8
+      },
+      "typical_month": {
+        "median_error_pct": 27.6,
+        "mean_error_pct": 40.4
+      },
+      "actual_inside_forecast_range_pct": 58.5,
+      "twin_beats_typical_month_pct": 69.1,
+      "last_12_months_at_day_15": [
+        {
+          "month": "2017-09",
+          "twin_predicted": 48015,
+          "you_spent": 48419
+        },
+        {
+          "month": "2017-10",
+          "twin_predicted": 235804,
+          "you_spent": 221532
+        },
+        {
+          "month": "2017-11",
+          "twin_predicted": 47349,
+          "you_spent": 93484
+        },
+        {
+          "month": "2017-12",
+          "twin_predicted": 176657,
+          "you_spent": 594914
+        },
+        {
+          "month": "2018-01",
+          "twin_predicted": 111952,
+          "you_spent": 236178
+        },
+        {
+          "month": "2018-02",
+          "twin_predicted": 112722,
+          "you_spent": 117922
+        },
+        {
+          "month": "2018-03",
+          "twin_predicted": 49601,
+          "you_spent": 46440
+        },
+        {
+          "month": "2018-04",
+          "twin_predicted": 79361,
+          "you_spent": 73840
+        },
+        {
+          "month": "2018-05",
+          "twin_predicted": 75058,
+          "you_spent": 77213
+        },
+        {
+          "month": "2018-06",
+          "twin_predicted": 39287,
+          "you_spent": 74711
+        },
+        {
+          "month": "2018-07",
+          "twin_predicted": 60624,
+          "you_spent": 93238
+        },
+        {
+          "month": "2018-08",
+          "twin_predicted": 47776,
+          "you_spent": 57849
+        }
+      ]
+    },
+    "twin_panel": {
+      "months": 12,
+      "twin_miss_pct": 13.5,
+      "usual_miss_pct": 27.2
+    },
     "categoriser_on_later_rows": {
       "train_rows": 1635,
       "test_rows": 701,
-      "categories": 36,
+      "categories": 26,
       "accuracy_pct": 77.3,
-      "accuracy_when_confident_pct": 81.4,
-      "confident_share_pct": 94.6,
+      "accuracy_when_confident_pct": 82.6,
+      "confident_share_pct": 92.9,
       "never_seen_descriptions_pct": 41.4,
-      "accuracy_on_never_seen_pct": 51.7,
+      "accuracy_on_never_seen_pct": 51.0,
       "always_guess_commonest_category_pct": 44.5
     },
     "without_category_column": {
-      "labelled_by_rules_pct": 16.5,
-      "shown_as_other_pct": 45.2
+      "labelled_by_rules_pct": 23.2,
+      "shown_as_other_pct": 55.8,
+      "final_label_correct_on_comparable_pct": 18.8,
+      "comparable_rows_left_to_model": 1158,
+      "model_gave_a_category_pct": 29.7,
+      "model_categories_correct_pct": 50.6,
+      "comparable_rows": 1498,
+      "rules_cover_comparable_pct": 22.7,
+      "rules_correct_when_they_fire_pct": 31.5
     },
     "insights": {
       "all_history": {
@@ -272,91 +284,11 @@
     },
     "distinct_descriptions": 908,
     "description_is_just_the_category_pct": 0.0,
-    "import_seconds": 3.9,
-    "dashboard_seconds": 0.9,
-    "app_shown_categoriser_accuracy": 0.9675921864847302,
+    "import_seconds": 4.8,
+    "dashboard_seconds": 5.7,
+    "app_shown_categoriser_accuracy": 0.9669407894736842,
     "transfers_share_of_expense_pct": 46.9,
-    "forecast_as_imported": {
-      "months_tested": 81,
-      "forecasts": 243,
-      "twin": {
-        "median_error_pct": 14.6,
-        "mean_error_pct": 18.8
-      },
-      "run_rate": {
-        "median_error_pct": 36.3,
-        "mean_error_pct": 46.4
-      },
-      "typical_month": {
-        "median_error_pct": 14.8,
-        "mean_error_pct": 23.8
-      },
-      "actual_inside_forecast_range_pct": 67.5,
-      "twin_beats_typical_month_pct": 51.4,
-      "last_12_months_at_day_15": [
-        {
-          "month": "2021-08",
-          "twin_predicted": 3393,
-          "you_spent": 5987
-        },
-        {
-          "month": "2021-09",
-          "twin_predicted": 4492,
-          "you_spent": 6516
-        },
-        {
-          "month": "2021-10",
-          "twin_predicted": 4609,
-          "you_spent": 6149
-        },
-        {
-          "month": "2021-11",
-          "twin_predicted": 3960,
-          "you_spent": 5606
-        },
-        {
-          "month": "2021-12",
-          "twin_predicted": 3211,
-          "you_spent": 5586
-        },
-        {
-          "month": "2022-01",
-          "twin_predicted": 4701,
-          "you_spent": 5687
-        },
-        {
-          "month": "2022-02",
-          "twin_predicted": 3933,
-          "you_spent": 4628
-        },
-        {
-          "month": "2022-03",
-          "twin_predicted": 3458,
-          "you_spent": 4944
-        },
-        {
-          "month": "2022-04",
-          "twin_predicted": 3587,
-          "you_spent": 4636
-        },
-        {
-          "month": "2022-05",
-          "twin_predicted": 3626,
-          "you_spent": 4982
-        },
-        {
-          "month": "2022-06",
-          "twin_predicted": 3400,
-          "you_spent": 4214
-        },
-        {
-          "month": "2022-07",
-          "twin_predicted": 3789,
-          "you_spent": 3653
-        }
-      ]
-    },
-    "forecast_without_transfers": {
+    "forecast": {
       "months_tested": 81,
       "forecasts": 243,
       "twin": {
@@ -436,23 +368,110 @@
         }
       ]
     },
+    "forecast_if_transfers_were_counted": {
+      "months_tested": 81,
+      "forecasts": 243,
+      "twin": {
+        "median_error_pct": 14.6,
+        "mean_error_pct": 18.8
+      },
+      "run_rate": {
+        "median_error_pct": 36.3,
+        "mean_error_pct": 46.4
+      },
+      "typical_month": {
+        "median_error_pct": 14.8,
+        "mean_error_pct": 23.8
+      },
+      "actual_inside_forecast_range_pct": 67.5,
+      "twin_beats_typical_month_pct": 51.4,
+      "last_12_months_at_day_15": [
+        {
+          "month": "2021-08",
+          "twin_predicted": 3393,
+          "you_spent": 5987
+        },
+        {
+          "month": "2021-09",
+          "twin_predicted": 4492,
+          "you_spent": 6516
+        },
+        {
+          "month": "2021-10",
+          "twin_predicted": 4609,
+          "you_spent": 6149
+        },
+        {
+          "month": "2021-11",
+          "twin_predicted": 3960,
+          "you_spent": 5606
+        },
+        {
+          "month": "2021-12",
+          "twin_predicted": 3211,
+          "you_spent": 5586
+        },
+        {
+          "month": "2022-01",
+          "twin_predicted": 4701,
+          "you_spent": 5687
+        },
+        {
+          "month": "2022-02",
+          "twin_predicted": 3933,
+          "you_spent": 4628
+        },
+        {
+          "month": "2022-03",
+          "twin_predicted": 3458,
+          "you_spent": 4944
+        },
+        {
+          "month": "2022-04",
+          "twin_predicted": 3587,
+          "you_spent": 4636
+        },
+        {
+          "month": "2022-05",
+          "twin_predicted": 3626,
+          "you_spent": 4982
+        },
+        {
+          "month": "2022-06",
+          "twin_predicted": 3400,
+          "you_spent": 4214
+        },
+        {
+          "month": "2022-07",
+          "twin_predicted": 3789,
+          "you_spent": 3653
+        }
+      ]
+    },
+    "twin_panel": {
+      "months": 12,
+      "twin_miss_pct": 10.4,
+      "usual_miss_pct": 8.2
+    },
     "categoriser_on_later_rows": {
       "train_rows": 4268,
       "test_rows": 1830,
       "categories": 24,
-      "accuracy_pct": 83.2,
-      "accuracy_when_confident_pct": 97.3,
-      "confident_share_pct": 85.5,
+      "accuracy_pct": 82.3,
+      "accuracy_when_confident_pct": 98.0,
+      "confident_share_pct": 84.0,
       "never_seen_descriptions_pct": 28.2,
-      "accuracy_on_never_seen_pct": 42.1,
+      "accuracy_on_never_seen_pct": 39.0,
       "always_guess_commonest_category_pct": 13.0
     },
     "without_category_column": {
-      "labelled_by_rules_pct": 16.4,
-      "shown_as_other_pct": 0.0,
-      "final_label_correct_on_comparable_pct": 53.6,
-      "model_guess_correct_on_comparable_pct": 34.4,
-      "comparable_rows": 3315,
+      "labelled_by_rules_pct": 36.8,
+      "shown_as_other_pct": 40.5,
+      "final_label_correct_on_comparable_pct": 43.6,
+      "comparable_rows_left_to_model": 2318,
+      "model_gave_a_category_pct": 43.2,
+      "model_categories_correct_pct": 46.7,
+      "comparable_rows": 3316,
       "rules_cover_comparable_pct": 30.1,
       "rules_correct_when_they_fire_pct": 98.2
     },
@@ -486,10 +505,6 @@
     },
     "unusual_spends": [
       {
-        "category": "Home Improvement",
-        "times_typical": 32.1
-      },
-      {
         "category": "Services",
         "times_typical": 333.3
       },
@@ -498,20 +513,24 @@
         "times_typical": 733.3
       },
       {
+        "category": "Home Improvement",
+        "times_typical": 32.1
+      },
+      {
         "category": "Others",
         "times_typical": 733.3
       },
       {
-        "category": "Entertainment",
-        "times_typical": 30.1
+        "category": "Services",
+        "times_typical": 233.3
       },
       {
         "category": "Services",
         "times_typical": 166.7
       },
       {
-        "category": "Services",
-        "times_typical": 233.3
+        "category": "Others",
+        "times_typical": 433.3
       },
       {
         "category": "Others",

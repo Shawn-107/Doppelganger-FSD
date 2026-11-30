@@ -1,11 +1,11 @@
 {
   "categoriser_by_source_at_0_corrections": {
-    "model": 0.081,
+    "model": 0.0,
     "rule": 1.0
   },
   "categoriser_accuracy_vs_corrections": {
-    "0": 0.768,
-    "5": 0.845,
+    "0": 0.748,
+    "5": 0.824,
     "10": 0.894,
     "14": 1.0
   },

@@ -9,7 +9,7 @@ end, flags unusual spends, and recommends what to cut. Built for the "Digital Do
 |---|---|
 | Learn | Import a CSV (bank/UPI export or the "Daily Transactions" layout) |
 | Understand | NLP categoriser (TF-IDF + logistic regression); behaviour-driver model |
-| Predict | Month-end spend forecast, budget-crossing day, anomaly detection |
+| Predict | Month-end spend forecast, budget-crossing day, anomaly detection, and **Twin vs you**: how close earlier forecasts came |
 | Recommend | Categories to trim and by how much to land inside budget; what-if scenarios |
 | Adapt | Every category correction retrains the categoriser and re-labels similar transactions |
 
@@ -37,7 +37,8 @@ npm run dev
 On Windows PowerShell, use `npm.cmd` if the execution policy blocks `npm.ps1`.
 
 The frontend opens with the reference demo data. Switch between **Overview** and **Plan & Adapt**
-using the header tabs. Demo budget and transaction corrections persist in this browser.
+using the header tabs. Demo budget and transaction corrections persist in this browser. The demo's figures are
+fixed examples, not model output.
 
 To use your own data, choose **More options → Connect to backend**, create an account, then upload a CSV
 or choose **Try sample data**. Vite forwards `/api` requests to `http://127.0.0.1:8000`; sign-in lasts for the
@@ -96,6 +97,9 @@ Needs a date and an amount. Everything else is optional.
 - Amount sign: if any amounts are negative, negative = expense and positive = income. If all amounts are positive,
   every row is an expense. An Income/Expense, Type or Dr/Cr column overrides the sign when its values say which
   way the money moved (values such as UPI or NEFT do not).
+- **Transfers:** rows categorised as Transfer, Savings or Investment (or marked Transfer-Out / Transfer-In), and
+  descriptions such as `SIP`, `mutual fund` or `self transfer`, become **Transfers**. They are listed but left out of
+  spending, income, forecasts and insights. You can move any expense into or out of Transfers.
 - Files must be comma-separated, with the column names on the first line.
 - Maximum file size: 5 MB. Uploading the same file twice adds its rows twice unless **Replace existing
   transactions** is ticked.
@@ -111,7 +115,7 @@ Needs a date and an amount. Everything else is optional.
 | GET | `/api/transactions` | Filters: `month=YYYY-MM`, `category`, `q`, `limit` (max 500), `offset` |
 | PATCH | `/api/transactions/{id}` | `{"category": "Food"}` — correct a label; retrains the model |
 | DELETE | `/api/transactions` | Remove all of the user's transactions |
-| GET | `/api/dashboard` | Forecast, category split, anomalies, insights, recommendations |
+| GET | `/api/dashboard` | Forecast, category split, anomalies, insights, recommendations, `twin_history`, `transfers_this_month` |
 | POST | `/api/whatif` | `{"cuts": {"Food": 20}}` — percent cuts to expected remaining spend |
 | PUT | `/api/budget` | `{"monthly_budget": 40000}` |
 | GET | `/api/ml/status` | Label sources, user corrections, cross-validated categoriser accuracy |
@@ -122,9 +126,13 @@ All routes except `/api/health` and the auth routes need `Authorization: Bearer 
 ## The ML, in plain terms
 - **Categoriser:** keyword rules label the obvious merchants (Swiggy → Food). A TF-IDF + logistic regression model
   learns from those labels, any imported labels, and your corrections (weighted 3x), then labels the rest.
-  Low-confidence rows show as "Other" until you correct them.
+  A row shows as "Other" when the model's probability is low **or** its description is unlike anything labelled so
+  far (similarity below 0.3). **Needs review** lists these. The threshold was chosen with
+  `python scripts/tune_categoriser.py`.
 - **Forecast:** learns your own spending curve from complete previous months (how much you usually still spend
   after day *d*) and averages an additive and a multiplicative estimate. Falls back to run-rate with no history.
+- **Twin vs you:** for up to 12 past months, repeats the forecast as of the 15th using only earlier transactions and
+  compares it with what was spent, and with simply assuming a usual month. Needs three complete months.
 - **Anomalies:** Isolation Forest, reporting only spends at least 3x the category's median.
 - **Insights (the "strange requirement"):** a regularised gradient-boosting model predicts daily discretionary
   spend from weekday and days-since-payday (or day of month). Permutation importance, averaged over 5 folds of
@@ -136,13 +144,16 @@ All routes except `/api/health` and the auth routes need `Authorization: Bearer 
 ## Results on the bundled sample (synthetic data)
 The sample has planted behaviour, so these show the models can recover real signal. They are **not** evidence of
 accuracy on real bank data.
-- Anomalies: all 3 planted one-off purchases found
+- Anomalies: all 3 planted one-off purchases found. Right after loading, the app also flags two clothing purchases
+  that are still labelled "Other"; the evaluation run, which corrects labels first, flags only the 3.
 - Forecast: 7.4% average error across 9 backtests (3 months × day 10/15/20); a plain run-rate gets 65.7%,
   because rent lands early in the month
-- Categoriser: rule-labelled rows 100% correct. Unknown merchants start as "Other"; after 5 corrections overall
-  accuracy is 84.5%, after 10 it is 89.4%, after 14 it is 100% (the sample has only ~10 unknown merchants).
-  The "Categoriser accuracy" shown in the app is cross-validated on rows already labelled by rules, imports and
-  you, so it reads higher than accuracy on unseen merchants.
+- Twin vs you (3 months, day 15): the twin is typically off by 11%, a "usual month" guess by 10%. On this sample the
+  twin does **not** beat the simple guess at day 15.
+- Categoriser: rule-labelled rows 100% correct. Unknown merchants start as "Other" (74.8% overall); after 5
+  corrections overall accuracy is 82.4%, after 10 it is 89.4%, after 14 it is 100% (the sample has only ~10 unknown
+  merchants). The "Categoriser accuracy" shown in the app is cross-validated on rows already labelled by rules,
+  imports and you, so it reads higher than accuracy on unseen merchants.
 - Insights: found weekends ≈ 2.9x (extra from Food) and post-payday ≈ 2.4x (extra from Shopping). Cross-validated
   R² of the daily model is 0.11, which is low because single days are noisy. The insight is about a pattern, not
   about predicting any one day.
@@ -156,33 +167,45 @@ also be run from GitHub: **Actions → Real data evaluation → Run workflow**.
 - "Daily Household Transactions" (public Kaggle file, [GitHub mirror](https://github.com/nafisa404/Spendr)):
   one Indian household, 2015–2018, 2,461 rows.
 
-Expense totals matched an independent count exactly on both.
+Expense totals matched an independent count exactly on both. Transfers, savings and investments were 47% (MoneyData)
+and 55% (household) of outgoing money; the app now leaves them out of spending.
 
 **Month-end forecast**, median error over forecasts made on days 10, 15 and 20 of each past month. "Typical month"
 guesses the median of up to six earlier months; "run-rate" extends the month's average daily spend.
 
 | Dataset | This app | Typical month | Run-rate |
 |---|---|---|---|
-| Household, as imported (41 months) | 14.9% | 27.6% | 53.4% |
-| Household, without transfers and investments (40) | 17.2% | 25.6% | 46.6% |
-| MoneyData, as imported (81) | 14.6% | 14.8% | 36.3% |
-| MoneyData, without savings and investments (81) | 10.1% | 14.1% | 43.6% |
+| Household (40 months) | 17.2% | 25.6% | 46.6% |
+| MoneyData (81 months) | 10.1% | 14.1% | 43.6% |
 
-Actual spending fell inside the forecast range only 59–70% of the time.
+Actual spending fell inside the forecast range only 65–70% of the time.
+
+**Twin vs you panel** (last 12 months, day 15 only)
+
+| Dataset | Twin typically off by | "Usual month" off by |
+|---|---|---|
+| Household | 13.5% | 27.2% |
+| MoneyData | 10.4% | 8.2% (better than the twin) |
 
 **Categoriser**
+
 | Test | Household | MoneyData |
 |---|---|---|
-| Learn from the first 70% of labelled rows, label the rest | 77% | 83% |
-| ...on descriptions never seen before | 52% | 42% |
+| Learn from the first 70% of labelled rows, label the rest | 77% | 82% |
+| ...on descriptions never seen before | 51% | 39% |
 | Accuracy the app itself displays | 85% | 97% |
-| Shown as "Other" when the file has no categories | 45% | 0% |
+| File with no categories: shown as "Other" | 56% | 41% |
+| File with no categories: model's own labels that were right | 51% | 47% |
 
-With no categories in MoneyData, the model's own guesses matched the file's labels only 34% of the time (on the
-categories the two have in common), yet none were shown as "Other".
+The last row counts only categories that both the file and the app have. Before the similarity check, MoneyData showed
+0.2% as "Other" and 33% of the model's labels were right; the check costs under 1 point in the first test. The
+threshold was chosen using these datasets, so these scores are somewhat optimistic.
 
 **Known weaknesses seen on real data**
-- Transfers and investments count as spending: 47–55% of the "expenses" in these files.
+- With no categories in the file, about half of the labels the model does give are wrong. Correct them in the app.
+- Keyword rules follow the app's own grouping. On the household file they often differ from its labels, mainly
+  because it files milk and groceries under Food and phone recharges under Subscription.
+- A transfer is recognised only from its category, type or a known keyword. Others still count as spending.
 - Insights can change between the first and second half of a history.
 - Unusual spends have no ground truth here, so their accuracy is unknown.
 - Amounts are always shown in rupees.
