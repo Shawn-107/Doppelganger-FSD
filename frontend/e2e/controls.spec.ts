@@ -161,7 +161,8 @@ test('category filter, search and needs-review narrow the list', async ({ page }
   await expect(rows(page)).toHaveCount(all.filter((t: any) => t.kind === 'income').length);
   await filter.selectOption('All categories');
 
-  const unsure = all.filter((t: any) => t.category_source === 'model' && t.confidence < .95);
+  const unsure = all.filter((t: any) => t.category_source === 'model' && (t.category === 'Other' || t.confidence < .95));
+  expect(unsure.length).toBeGreaterThan(0);
   const review = page.getByRole('button', { name: 'Needs review' });
   await review.click();
   await expect(review).toHaveAttribute('aria-pressed', 'true');

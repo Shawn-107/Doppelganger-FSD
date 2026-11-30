@@ -26,6 +26,9 @@ const referenceDashboard = (): Dashboard => {
   } };
 };
 
+/** Labels the model was unsure of: everything it could not place, and anything it placed without near certainty. */
+const needsReview = (t: Transaction) => t.category_source === 'model' && (t.category === 'Other' || (t.confidence ?? 0) < .95);
+
 function Badge({ category }: { category: string }) {
   return <span className="category-badge" style={{ '--category-color': categoryColor(category) } as React.CSSProperties}>{category}</span>;
 }
@@ -88,7 +91,7 @@ function Plan({ dashboard: d, transactions, categories, model, onCorrect, notify
   const saved = remaining.reduce((sum, [cat, amount]) => sum + (isFixed(cat) ? 0 : Math.round(amount * (cuts[cat] || 0) / 100)), 0);
   const newForecast = d.forecast.forecast_total - saved;
   const withinBudget = d.budget !== null && newForecast <= d.budget;
-  const filtered = transactions.filter(t => (category === 'All categories' || t.category === category) && t.description.toLowerCase().includes(search.toLowerCase()) && (!review || (t.category_source === 'model' && (t.confidence ?? 0) < .95)));
+  const filtered = transactions.filter(t => (category === 'All categories' || t.category === category) && t.description.toLowerCase().includes(search.toLowerCase()) && (!review || needsReview(t)));
   const sourceTotal = Object.values(model.by_source).reduce((a, b) => a + b, 0) || 1;
   async function correct(t: Transaction, value: string) {
     setCorrecting(t.id);
