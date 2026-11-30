@@ -7,7 +7,7 @@ from typing import Dict, Optional
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from . import db, services
 from .ingest import parse_transactions_csv
@@ -15,6 +15,7 @@ from .security import create_token, decode_token, hash_password, verify_password
 
 SAMPLE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sample_data")
 SAMPLES = {"labelled": "daily_transactions_sample.csv", "bank": "bank_statement_sample.csv"}
+DEV_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -25,7 +26,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="Spending Doppelganger API", version="1.0.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.environ.get("DOPPEL_CORS", "*").split(","),
+    allow_origins=os.environ.get("DOPPEL_CORS", DEV_ORIGINS).split(","),
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -65,6 +66,14 @@ class Credentials(BaseModel):
 
 class CategoryUpdate(BaseModel):
     category: str = Field(min_length=1, max_length=40)
+
+    @field_validator("category")
+    @classmethod
+    def expense_category(cls, value: str) -> str:
+        value = value.strip()
+        if not value or value.lower() == "income":
+            raise ValueError("Choose an expense category")
+        return value
 
 
 class BudgetUpdate(BaseModel):

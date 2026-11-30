@@ -5,7 +5,8 @@ from typing import Optional
 import pandas as pd
 
 from .ml.anomaly import detect_anomalies
-from .ml.categorizer import (CONFIDENCE_THRESHOLD, SOURCE_WEIGHTS, Categorizer, cv_accuracy, rule_category)
+from .ml.categorizer import (CONFIDENCE_THRESHOLD, RULES, SOURCE_WEIGHTS, Categorizer, cv_accuracy,
+                             rule_category)
 from .ml.forecast import forecast_month
 from .ml.insights import driver_insights
 from .ml.whatif import recommend, remaining_by_category, what_if
@@ -206,6 +207,7 @@ def list_transactions(conn: sqlite3.Connection, user_id: int, month: Optional[st
 
 
 def list_categories(conn: sqlite3.Connection, user_id: int) -> list:
+    """The built-in expense categories plus any others found in the user's data."""
     rows = conn.execute("SELECT DISTINCT category FROM transactions WHERE user_id = ? AND kind = 'expense' "
                         "AND category IS NOT NULL ORDER BY category", (user_id,)).fetchall()
-    return [r["category"] for r in rows]
+    return sorted(set(RULES) | {"Other"} | {r["category"] for r in rows})
