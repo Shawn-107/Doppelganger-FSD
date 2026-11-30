@@ -7,3 +7,5 @@ dist/
 .env
 *.tsbuildinfo
 frontend/.qa/
+frontend/test-results/
+frontend/screenshots/
