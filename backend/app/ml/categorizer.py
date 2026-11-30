@@ -9,7 +9,7 @@ import re
 from typing import List, Optional, Sequence, Tuple
 
 import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.feature_extraction.text import HashingVectorizer, TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold, cross_val_score
 from sklearn.pipeline import Pipeline
@@ -71,6 +71,12 @@ def clean_text(text: str) -> str:
     return re.sub(r"\s+", " ", t).strip()
 
 
+# For likeness, every letter pattern in a description must count. The classifier's vectoriser would silently drop
+# patterns it has never seen, making an unfamiliar description look like whatever little it shares.
+_SHAPES = HashingVectorizer(analyzer="char_wb", ngram_range=(2, 4), binary=True, alternate_sign=False,
+                            n_features=2 ** 18)
+
+
 class Categorizer:
     def __init__(self):
         self.pipe: Optional[Pipeline] = None
@@ -92,7 +98,7 @@ class Categorizer:
         else:
             pipe.fit(X, labels)
         self.pipe = pipe
-        self.examples = pipe.named_steps["tfidf"].transform(sorted({x for x in X if x}))
+        self.examples = _SHAPES.transform(sorted({x for x in X if x}))
         return True
 
     def predict(self, texts: Sequence[str]) -> List[Tuple[str, float]]:
@@ -109,7 +115,7 @@ class Categorizer:
             return np.zeros(len(texts))
         cleaned = [clean_text(t) for t in texts]
         unique = sorted(set(cleaned))
-        vectors = self.pipe.named_steps["tfidf"].transform(unique)
+        vectors = _SHAPES.transform(unique)
         best = {}
         for start in range(0, len(unique), 500):  # in batches, to bound memory on large imports
             closest = (vectors[start:start + 500] @ self.examples.T).max(axis=1).toarray().ravel()

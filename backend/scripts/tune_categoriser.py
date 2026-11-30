@@ -11,8 +11,8 @@ from app.ml import categorizer
 
 
 # (similarity threshold, probability threshold)
-SETTINGS = [(0.0, 0.35), (0.3, 0.35), (0.4, 0.35), (0.5, 0.35), (0.6, 0.35),
-            (0.0, 0.6), (0.0, 0.8), (0.0, 0.9), (0.4, 0.6), (0.4, 0.8)]
+SETTINGS = [(0.0, 0.35), (0.2, 0.35), (0.3, 0.35), (0.4, 0.35), (0.5, 0.35), (0.6, 0.35),
+            (0.0, 0.6), (0.0, 0.8), (0.0, 0.9)]
 
 
 def sample_learning_curve(uid):
