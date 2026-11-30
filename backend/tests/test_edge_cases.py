@@ -126,11 +126,8 @@ def test_random_bytes_never_crash_the_parser():
 
 
 def test_absurdly_long_amounts_are_skipped():
-    df = parse_transactions_csv(f"Date,Amount
-2026-07-01,{'9' * 400}
-2026-07-02,{'9' * 30}
-2026-07-03,5
-".encode())
+    rows = ["Date,Amount", "2026-07-01," + "9" * 400, "2026-07-02," + "9" * 30, "2026-07-03,5"]
+    df = parse_transactions_csv("\n".join(rows).encode())
     assert list(df["amount"]) == [5]
 
 
