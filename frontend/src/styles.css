@@ -2628,3 +2628,88 @@ select option {
     display:none;
   }
 }
+
+/* Long amounts: smaller figures, with the budget badge on its own line instead of over them. */
+.stat-card.long-value .stat-value {
+  font-size:21px;
+}
+
+.stat-card.long-value .budget-status {
+  position:static;
+  display:inline-block;
+  margin-top:3px;
+}
+
+/* Below this width the two small charts and the month chart are too small to read side by side or shrunk. */
+@media(max-width:900px) {
+  .dashboard .charts-grid {
+    grid-template-columns:1fr;
+  }
+}
+
+@media(min-width:761px) and (max-width:1100px) {
+  .dashboard .spending-chart {
+    overflow-x:auto;
+    overflow-y:hidden;
+  }
+
+  .dashboard .spending-chart svg {
+    width:1200px;
+    height:160px;
+  }
+}
+
+@media(max-width:760px) {
+  .dashboard .monthly-panel {
+    overflow-x:auto;
+  }
+
+  .dashboard .monthly-chart {
+    min-width:560px;
+  }
+
+  /* One block per category, so every slider and saving is on screen without scrolling sideways. */
+  .dashboard .cuts-table,.dashboard .cuts-table tbody {
+    display:block;
+    min-width:0;
+  }
+
+  .dashboard .cuts-table thead {
+    display:none;
+  }
+
+  .dashboard .cuts-table tr {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:center;
+    padding:8px 0;
+    border-bottom:1px solid #302a3e;
+  }
+
+  .dashboard .cuts-table tr td {
+    display:block;
+    height:auto;
+    border:0;
+    padding:4px;
+  }
+
+  .dashboard .cuts-table tr td:nth-child(even) {
+    text-align:right;
+  }
+
+  .dashboard .cuts-table tr td:nth-child(2)::after {
+    content:' left';
+    color:var(--muted);
+    font-size:12px;
+  }
+
+  .dashboard .slider-control {
+    gap:12px;
+  }
+
+  .dashboard .slider-control input {
+    flex:1;
+    width:auto;
+    min-width:0;
+  }
+}

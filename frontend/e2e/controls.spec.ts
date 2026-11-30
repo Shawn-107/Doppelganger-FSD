@@ -45,6 +45,27 @@ async function expectNothingCutOff(page: Page, where: string) {
       const over = range.getBoundingClientRect().right - box.right;
       if (over > 1) found.push(`"${value.textContent}" overflows its box by ${Math.round(over)}px`);
     }
+    const touches = (a: DOMRect, b: DOMRect) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+    const badge = document.querySelector('.budget-status');
+    const figure = badge?.closest('.stat-card')?.querySelector('.stat-value');
+    if (badge && figure) {
+      const range = document.createRange();
+      range.selectNodeContents(figure);
+      if (touches(range.getBoundingClientRect(), badge.getBoundingClientRect())) found.push('the budget badge covers the amount');
+    }
+    const chart = document.querySelector('.spending-chart');
+    if (chart && chart.scrollLeft === 0) {
+      const edge = chart.closest('.panel')!.getBoundingClientRect().left;
+      const clipped = [...chart.querySelectorAll('svg text')].filter(label => label.getBoundingClientRect().left < edge - 1);
+      if (clipped.length) found.push(`${clipped.length} chart labels are clipped, e.g. "${clipped[0].textContent}"`);
+    }
+    for (const input of document.querySelectorAll('.slider-control input')) {
+      const box = input.getBoundingClientRect();
+      if (box.right > window.innerWidth || box.width < 70) {
+        found.push(`a spending slider is unusable: ${Math.round(box.width)}px wide, ending at ${Math.round(box.right)}px`);
+        break;
+      }
+    }
     return found;
   });
   expect(problems, where).toEqual([]);

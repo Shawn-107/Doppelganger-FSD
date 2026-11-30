@@ -47,8 +47,25 @@ export const colors: Record<string, string> = {
 };
 /** Offered in the demo. A connected account gets its list from the backend. */
 export const demoCategories = ['Bills', 'Education', 'Entertainment', 'Food', 'Groceries', 'Health', 'Other', 'Rent', 'Shopping', 'Subscriptions', 'Transport'];
-export const categoryColor = (category: string) => colors[category] || '#a8a5bd';
+const extraColors = ['#e57373', '#4dd0e1', '#aed581', '#ffb74d', '#9575cd', '#f06292', '#7986cb', '#c0ca33', '#4db6ac', '#a1887f'];
+/** Categories from imported files get a colour chosen by their name, so it stays the same everywhere. */
+export const categoryColor = (category: string) =>
+  colors[category] || extraColors[[...category].reduce((hash, ch) => (hash * 31 + ch.charCodeAt(0)) >>> 0, 0) % extraColors.length];
 export const money = (value: number) => `₹${Math.round(value).toLocaleString('en-IN')}`;
+/** A compact amount for chart labels: ₹750, ₹4.5K, ₹54K, ₹2.5 L, ₹3 Cr. */
+export const shortMoney = (value: number) => {
+  const rounded = (n: number) => Number(n.toFixed(n < 10 ? 2 : n < 100 ? 1 : 0)).toLocaleString('en-IN');
+  if (value >= 1e7) return `₹${rounded(value / 1e7)} Cr`;
+  if (value >= 1e5) return `₹${rounded(value / 1e5)} L`;
+  if (value >= 1e4) return `₹${Math.round(value / 1e3)}K`;
+  if (value >= 1e3) return `₹${rounded(value / 1e3)}K`;
+  return money(value);
+};
+/** The smallest round number (1, 2, 2.5 or 5 times a power of ten) that is at least `minimum`. */
+export const niceStep = (minimum: number) => {
+  const magnitude = 10 ** Math.floor(Math.log10(minimum));
+  return [1, 2, 2.5, 5, 10].map(m => m * magnitude).find(step => step >= minimum) ?? 10 * magnitude;
+};
 export const dateLabel = (date: string, year = true) => new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', {
   day: '2-digit', month: 'short', ...(year ? { year: 'numeric' } : {}),
 });

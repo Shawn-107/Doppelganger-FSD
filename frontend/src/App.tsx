@@ -31,7 +31,7 @@ function Badge({ category }: { category: string }) {
 }
 
 function StatCard({ icon, label, value, children, warning = false }: { icon: IconName; label: string; value: string; children?: React.ReactNode; warning?: boolean }) {
-  return <section className={`stat-card panel ${warning ? 'warning-card' : ''}`}><span className="stat-icon"><Icon name={icon} size={30} /></span><div className="stat-copy"><span className="stat-label">{label}</span><div className="stat-value">{value}</div>{children}</div></section>;
+  return <section className={`stat-card panel ${warning ? 'warning-card' : ''} ${value.startsWith('₹') && value.length > 10 ? 'long-value' : ''}`}><span className="stat-icon"><Icon name={icon} size={30} /></span><div className="stat-copy"><span className="stat-label">{label}</span><div className="stat-value">{value}</div>{children}</div></section>;
 }
 
 function Overview({ dashboard: d, onBudget, isDemo }: { dashboard: Dashboard; onBudget: () => void; isDemo: boolean }) {
