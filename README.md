@@ -43,6 +43,16 @@ To use your own data, choose **More options → Connect to backend**, create an 
 or choose **Try sample data**. Vite forwards `/api` requests to `http://127.0.0.1:8000`; sign-in lasts for the
 browser session.
 
+## Run in GitHub Codespaces
+Use this if your computer cannot run the Python libraries (for example, Windows Smart App Control blocks them).
+1. On the repository page, choose **Code → Codespaces → Create codespace on main**.
+2. Wait for setup to finish. It installs everything, builds the frontend and starts the app.
+3. Open the **Ports** tab and open port `8000` in the browser.
+
+If the page does not load, run `bash .devcontainer/start.sh` in the terminal. Stop the Codespace when you are
+done, because running time counts against your GitHub allowance. After pulling new code, run
+`bash .devcontainer/setup.sh`, then restart the Codespace.
+
 ## Deploy
 One container serves both the API and the frontend:
 ```bash

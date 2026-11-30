@@ -72,6 +72,19 @@ jobs:
             frontend/screenshots
             frontend/test-results
 
+  codespace:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the development container that Codespaces uses
+        run: npx --yes @devcontainers/cli up --workspace-folder .
+      - name: Check that it started the app
+        run: |
+          inside() { npx --yes @devcontainers/cli exec --workspace-folder . "$@"; }
+          inside curl --fail --silent --show-error http://127.0.0.1:8000/api/health
+          inside bash -c "curl --fail --silent http://127.0.0.1:8000/ | grep -q 'id=\"root\"'"
+          inside bash -c "cd backend && python -m pytest -q -p no:cacheprovider"
+
   container:
     runs-on: ubuntu-latest
     steps:
