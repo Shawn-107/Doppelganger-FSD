@@ -4,6 +4,7 @@ import Icon from './Icon';
 import type { IconName } from './Icon';
 import { CategoryChart, MonthlyChart, SpendingChart } from './Charts';
 import StatusPanel from './StatusPanel';
+import TwinHistory from './TwinHistory';
 import { categoryColor, dateLabel, demoCategories, demoDashboard, demoModel, demoTransactions, money } from './data';
 import type { Dashboard, ModelStatus, Transaction } from './data';
 import { api, ApiError, fetchAllTransactions } from './api';
@@ -65,6 +66,7 @@ function Overview({ dashboard: d, onBudget, isDemo }: { dashboard: Dashboard; on
       <section className="panel monthly-panel"><h2>Monthly spending</h2><MonthlyChart dashboard={d} /></section>
       <section className="panel categories-panel"><h2>Where it goes <span>(This month)</span></h2><CategoryChart dashboard={d} /></section>
     </div>
+    {d.twin_history && <TwinHistory history={d.twin_history} />}
     <section className="panel unusual-panel"><h2><Icon name="warning" size={22} />Unusual spends</h2><div className="table-scroll"><table className="unusual-table"><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th><th>× Typical</th><th>Reason</th></tr></thead><tbody>{d.anomalies.map(a => <tr key={a.id}><td>{dateLabel(a.date, false)}</td><td>{a.description}</td><td><Badge category={a.category} /></td><td>{money(a.amount)}</td><td><span className="multiple-badge">{a.times_typical.toFixed(1)}×</span></td><td>{a.reason}</td></tr>)}</tbody></table>{!d.anomalies.length && <p className="empty-state">No unusual spends detected.</p>}</div></section>
   </main>;
 }

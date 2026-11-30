@@ -34,6 +34,14 @@ export interface Dashboard {
   anomalies: { id: number; date: string; description: string; category: string; amount: number; times_typical: number; reason: string }[];
   insights: { insights: { title: string; detail: string; effect_ratio: number; driver: string }[]; note?: string };
   recommendation: { suggestions: { category: string; suggested_cut_percent: number }[] };
+  /** What the forecast would have said on `day` of past months, beside what was spent. */
+  twin_history?: {
+    day: number;
+    months: { month: string; predicted: number; actual: number; error_pct: number }[];
+    twin_miss_pct: number | null;
+    usual_miss_pct: number | null;
+    note: string | null;
+  };
 }
 
 export interface ModelStatus {
@@ -104,5 +112,11 @@ export const demoDashboard: Dashboard = {
     { title: 'Spending rises after payday', detail: '~34% increase in the 3 days after salary credit.', effect_ratio: 1.34, driver: 'days_since_payday' },
   ] },
   recommendation: { suggestions: Object.entries({ Food: 10, Groceries: 10, Transport: 10, Shopping: 25, Entertainment: 20, Other: 10 }).map(([category, suggested_cut_percent]) => ({ category, suggested_cut_percent })) },
+  // Actual totals match monthly_totals above; the misses are the medians of the three months shown.
+  twin_history: { day: 15, twin_miss_pct: 11.6, usual_miss_pct: 18.8, note: null, months: [
+    { month: '2026-08', predicted: 55200, actual: 48000, error_pct: 15 },
+    { month: '2026-09', predicted: 61900, actual: 70000, error_pct: -11.6 },
+    { month: '2026-10', predicted: 66800, actual: 65000, error_pct: 2.8 },
+  ] },
 };
 export const demoModel: ModelStatus = { user_corrections: 16, cv_accuracy: .92, by_source: { model: 56, rule: 18, imported: 10, user: 16 } };

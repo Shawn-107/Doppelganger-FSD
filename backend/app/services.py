@@ -9,6 +9,7 @@ from .ml.categorizer import (RULES, SOURCE_WEIGHTS, TRANSFERS, Categorizer, cv_a
                              rule_category)
 from .ml.forecast import forecast_month
 from .ml.insights import driver_insights
+from .ml.twin import twin_history
 from .ml.whatif import recommend, remaining_by_category, what_if
 
 COLUMNS = ["id", "date", "description", "amount", "kind", "category", "category_source", "confidence"]
@@ -177,6 +178,7 @@ def build_dashboard(conn: sqlite3.Connection, user_id: int) -> dict:
         "expected_remaining_by_category": {k: round(v, 2) for k, v in remaining.items()},
         "anomalies": detect_anomalies(exp),
         "insights": driver_insights(exp, inc),
+        "twin_history": twin_history(exp, as_of),
         "recommendation": recommend(remaining, fc["forecast_total"], budget),
         "counts": {"transactions": int(len(df)), "expenses": int(len(exp)), "income": int(len(inc))},
     }

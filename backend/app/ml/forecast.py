@@ -16,10 +16,20 @@ def _cum_curve(sub: pd.DataFrame) -> np.ndarray:
     return daily.cumsum().to_numpy(dtype=float)
 
 
+def _is_complete(month: pd.DataFrame) -> bool:
+    """A month with spending near both its start and its end."""
+    return month["date"].dt.day.min() <= 7 and month["date"].dt.day.max() >= 24
+
+
+def complete_months(exp: pd.DataFrame, before: pd.Period) -> list:
+    earlier = exp[exp["date"].dt.to_period("M") < before]
+    return [period for period, g in earlier.groupby(earlier["date"].dt.to_period("M")) if _is_complete(g)]
+
+
 def _complete_prior_months(exp: pd.DataFrame, current: pd.Period):
     curves = []
     for period, g in exp[exp["date"].dt.to_period("M") < current].groupby(exp["date"].dt.to_period("M")):
-        if g["date"].dt.day.min() <= 7 and g["date"].dt.day.max() >= 24:
+        if _is_complete(g):
             curves.append(_cum_curve(g))
     return curves
 

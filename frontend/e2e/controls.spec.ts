@@ -93,6 +93,38 @@ test('overview numbers match the API', async ({ page }) => {
   await expect(page.locator('.donut-total')).toHaveText(rupees(d.forecast.spent_so_far));
 });
 
+test('twin vs you shows each past prediction beside what was spent', async ({ page }) => {
+  const { headers } = await signedIn(page);
+  const history = (await (await page.request.get('/api/dashboard', { headers })).json()).twin_history;
+  expect(history.months.length).toBeGreaterThan(0);
+  const table = page.locator('.history-table tbody tr');
+  await expect(table).toHaveCount(history.months.length);
+  const latest = history.months.at(-1);
+  await expect(table.first()).toContainText(rupees(latest.predicted));
+  await expect(table.first()).toContainText(rupees(latest.actual));
+  await expect(table.first()).toContainText(latest.error_pct > 0 ? 'too high' : 'too low');
+  await expect(page.locator('.history-summary')).toContainText(`off by ${Math.round(history.twin_miss_pct)}%`);
+  await expect(page.locator('.history-summary')).toContainText('on its 15th');
+  await page.locator('.history-panel').screenshot({ path: 'screenshots/twin-account.png' });
+});
+
+test('twin vs you waits for enough history', async ({ page }) => {
+  await signedIn(page, 'Date,Description,Amount\n2026-07-15,SWIGGY,250\n');
+  await expect(page.getByText('three complete months of history')).toBeVisible();
+});
+
+test('the demo twin figures follow from its monthly totals', async ({ page }) => {
+  await page.goto('/');
+  const table = page.locator('.history-table tbody tr');
+  await expect(table).toHaveCount(3);
+  for (const [i, row] of [['Oct 2026', 66800, 65000], ['Sept? 2026', 61900, 70000], ['Aug 2026', 55200, 48000]].entries()) {
+    await expect(table.nth(i)).toContainText(rupees(row[1] as number));
+    await expect(table.nth(i)).toContainText(rupees(row[2] as number));
+  }
+  await expect(page.locator('.history-summary')).toContainText('off by 12%');
+  await expect(page.locator('.history-summary')).toContainText('off by 19%');
+});
+
 test('charts respond to the pointer', async ({ page }) => {
   const { headers } = await signedIn(page);
   const d = await (await page.request.get('/api/dashboard', { headers })).json();
@@ -336,6 +368,8 @@ for (const width of [360, 390, 768, 1024, 1280, 1440, 1920]) {
     await page.getByRole('tab', { name: 'Overview' }).click();
     await expect(page.locator('.insight-card').first()).toBeVisible();
     await page.screenshot({ path: `screenshots/width-${width}-overview.png`, fullPage: true });
+    const sideways = await page.locator('.history-panel .table-scroll').evaluate(e => e.scrollWidth - e.clientWidth);
+    expect(sideways, 'twin table needs sideways scrolling').toBeLessThanOrEqual(1);
     await expectNothingCutOff(page, 'account overview');
     await page.getByRole('tab', { name: 'Plan & Adapt' }).click();
     await expect(rows(page).first()).toBeVisible();
