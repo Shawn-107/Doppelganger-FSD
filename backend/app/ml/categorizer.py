@@ -44,6 +44,8 @@ RULES = {
 _COMPILED = {cat: [re.compile(r"\b" + re.escape(k) + r"\b") for k in kws] for cat, kws in RULES.items()}
 
 CONFIDENCE_THRESHOLD = 0.35
+# How alike (cosine similarity, 0-1) a description must be to some labelled one before the model may label it.
+SIMILARITY_THRESHOLD = 0.5
 SOURCE_WEIGHTS = {"user": 3.0, "imported": 1.0, "rule": 0.7}
 
 
@@ -72,6 +74,7 @@ def clean_text(text: str) -> str:
 class Categorizer:
     def __init__(self):
         self.pipe: Optional[Pipeline] = None
+        self.examples = None  # vectors of the distinct labelled descriptions
 
     def fit(self, texts: Sequence[str], labels: Sequence[str], weights: Optional[Sequence[float]] = None) -> bool:
         labels = list(labels)
@@ -89,6 +92,7 @@ class Categorizer:
         else:
             pipe.fit(X, labels)
         self.pipe = pipe
+        self.examples = pipe.named_steps["tfidf"].transform(sorted({x for x in X if x}))
         return True
 
     def predict(self, texts: Sequence[str]) -> List[Tuple[str, float]]:
@@ -98,6 +102,28 @@ class Categorizer:
         idx = proba.argmax(axis=1)
         classes = self.pipe.classes_
         return [(str(classes[i]), float(proba[r, i])) for r, i in enumerate(idx)]
+
+    def similarity(self, texts: Sequence[str]) -> np.ndarray:
+        """For each text, its likeness to the closest labelled description."""
+        if self.pipe is None:
+            return np.zeros(len(texts))
+        cleaned = [clean_text(t) for t in texts]
+        unique = sorted(set(cleaned))
+        vectors = self.pipe.named_steps["tfidf"].transform(unique)
+        best = {}
+        for start in range(0, len(unique), 500):  # in batches, to bound memory on large imports
+            closest = (vectors[start:start + 500] @ self.examples.T).max(axis=1).toarray().ravel()
+            best.update(zip(unique[start:start + 500], closest))
+        return np.array([best[t] for t in cleaned])
+
+    def decide(self, texts: Sequence[str]) -> List[Tuple[str, float]]:
+        """The category to show for each text, with the classifier's probability. 'Other' when unsure:
+        the probability is low, or the description is unlike anything the model has learned from. A classifier
+        always prefers one of its known categories, however unfamiliar the text, so both checks are needed."""
+        predicted = self.predict(texts)
+        alike = self.similarity(texts)
+        return [(label if conf >= CONFIDENCE_THRESHOLD and sim >= SIMILARITY_THRESHOLD else "Other", conf)
+                for (label, conf), sim in zip(predicted, alike)]
 
 
 def cv_accuracy(texts: Sequence[str], labels: Sequence[str]) -> Optional[float]:

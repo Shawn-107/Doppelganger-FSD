@@ -5,8 +5,8 @@ from typing import Optional
 import pandas as pd
 
 from .ml.anomaly import detect_anomalies
-from .ml.categorizer import (CONFIDENCE_THRESHOLD, RULES, SOURCE_WEIGHTS, TRANSFERS, Categorizer, cv_accuracy,
-                             normalise_category, rule_category)
+from .ml.categorizer import (RULES, SOURCE_WEIGHTS, TRANSFERS, Categorizer, cv_accuracy, normalise_category,
+                             rule_category)
 from .ml.forecast import forecast_month
 from .ml.insights import driver_insights
 from .ml.whatif import recommend, remaining_by_category, what_if
@@ -78,8 +78,7 @@ def recategorize(conn: sqlite3.Connection, user_id: int) -> dict:
     changed = 0
     updates = []
     if len(todo):
-        for (_, row), (label, conf) in zip(todo.iterrows(), model.predict(todo["description"].tolist())):
-            new_cat = label if conf >= CONFIDENCE_THRESHOLD else "Other"
+        for (_, row), (new_cat, conf) in zip(todo.iterrows(), model.decide(todo["description"].tolist())):
             if new_cat != row["category"]:
                 changed += 1
             updates.append((new_cat, conf, int(row["id"])))

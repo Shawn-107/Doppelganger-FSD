@@ -31,7 +31,7 @@ os.environ["DOPPEL_DB"] = os.path.join(tempfile.mkdtemp(), "real.db")
 from app import db, services  # noqa: E402
 from app.ingest import parse_transactions_csv  # noqa: E402
 from app.ml.anomaly import detect_anomalies  # noqa: E402
-from app.ml.categorizer import CONFIDENCE_THRESHOLD, Categorizer, clean_text, rule_category  # noqa: E402
+from app.ml.categorizer import Categorizer, clean_text, rule_category  # noqa: E402
 from app.ml.forecast import forecast_month  # noqa: E402
 from app.ml.insights import driver_insights  # noqa: E402
 from app.ml.whatif import recommend, remaining_by_category  # noqa: E402
@@ -48,7 +48,10 @@ TRANSFER_CATEGORIES = {"Savings", "Investment", "Account Transfer"}
 # MoneyData's own categories that have a clear equivalent among the app's keyword-rule categories.
 RULE_EQUIVALENT = {"Groceries": "Groceries", "Dine Out": "Food", "Bills": "Bills", "Travel": "Transport",
                    "Entertainment": "Entertainment", "Amazon": "Shopping", "Clothes": "Shopping",
-                   "Other Shopping": "Shopping", "Fitness": "Health"}
+                   "Other Shopping": "Shopping", "Fitness": "Health",
+                   # the household file's names
+                   "Food": "Food", "Transportation": "Transport", "Subscription": "Subscriptions",
+                   "Health": "Health", "Apparel": "Shopping"}
 
 
 def download(source):
@@ -158,13 +161,13 @@ def categoriser_on_later_rows(exp):
     train, test = exp.iloc[:cut], exp.iloc[cut:]
     model = Categorizer()
     model.fit(train["description"].tolist(), train["category"].tolist())
-    predicted = model.predict(test["description"].tolist())
-    labels = np.array([p[0] for p in predicted])
-    confident = np.array([p[1] >= CONFIDENCE_THRESHOLD for p in predicted])
+    guesses = np.array([p[0] for p in model.predict(test["description"].tolist())])
+    labels = np.array([p[0] for p in model.decide(test["description"].tolist())])
+    confident = labels == guesses  # rows where the model kept its guess instead of saying "Other"
     correct = labels == test["category"].to_numpy()
     seen = set(train["description"].map(clean_text))
     new = ~test["description"].map(clean_text).isin(seen).to_numpy()
-    shown = np.where(confident, labels, "Other") == test["category"].to_numpy()
+    shown = correct
     pct = lambda mask: round(100 * float(mask.mean()), 1) if len(mask) else None
     return {"train_rows": int(len(train)), "test_rows": int(len(test)), "categories": int(train["category"].nunique()),
             "accuracy_pct": pct(shown), "accuracy_when_confident_pct": pct(correct[confident]),
@@ -193,8 +196,11 @@ def without_labels(raw, truth, uid):
         by_model = known & (got["category_source"] == "model").to_numpy()
         result["final_label_correct_on_comparable_pct"] = round(
             float((got["category"].to_numpy()[known] == wanted[known]).mean() * 100), 1)
-        result["model_guess_correct_on_comparable_pct"] = round(
-            float((got["category"].to_numpy()[by_model] == wanted[by_model]).mean() * 100), 1)
+        guessed = by_model & (got["category"] != "Other").to_numpy()
+        result["comparable_rows_left_to_model"] = int(by_model.sum())
+        result["model_gave_a_category_pct"] = round(float(guessed.sum() / max(by_model.sum(), 1) * 100), 1)
+        result["model_categories_correct_pct"] = round(
+            float((got["category"].to_numpy()[guessed] == wanted[guessed]).mean() * 100), 1) if guessed.any() else None
     matched = frame.assign(expected=expected.to_numpy())
     matched = matched[(matched["kind"] == "expense") & matched["expected"].notna()]
     ruled = matched["description"].map(rule_category)
