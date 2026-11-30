@@ -41,3 +41,18 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t doppelganger .
+      - name: Start the container and check the API and frontend
+        run: |
+          docker run -d --name app -p 8000:8000 doppelganger
+          curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8000/api/health
+          curl --fail --silent --show-error http://127.0.0.1:8000/ | grep -q '<div id="root">'
+          curl --fail --silent --show-error -X POST http://127.0.0.1:8000/api/auth/register \
+            -H 'Content-Type: application/json' -d '{"email":"ci@example.com","password":"secret123"}' > /dev/null
+      - if: failure()
+        run: docker logs app

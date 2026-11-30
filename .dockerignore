@@ -1,0 +1,9 @@
+.git
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+**/.env
+**/*.db
+**/secret.key
+frontend/.qa

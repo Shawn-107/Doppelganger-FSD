@@ -7,6 +7,7 @@ from typing import Dict, Optional
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 from . import db, services
@@ -192,3 +193,10 @@ def whatif(body: WhatIfRequest, user_id: int = Depends(current_user), conn: sqli
     if result is None:
         raise HTTPException(status_code=404, detail="Upload transactions first")
     return result
+
+
+# ---------- frontend ----------
+# In production the built frontend is served from here too. Mounted last so the API routes win.
+STATIC_DIR = os.environ.get("DOPPEL_STATIC", os.path.join(os.path.dirname(SAMPLE_DIR), "..", "frontend", "dist"))
+if os.path.isdir(STATIC_DIR):
+    app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="frontend")
