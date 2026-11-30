@@ -79,10 +79,20 @@ jobs:
       - run: docker build -t doppelganger .
       - name: Start the container and check the API and frontend
         run: |
-          docker run -d --name app -p 8000:8000 doppelganger
-          curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8000/api/health
-          curl --fail --silent --show-error http://127.0.0.1:8000/ | grep -q '<div id="root">'
-          curl --fail --silent --show-error -X POST http://127.0.0.1:8000/api/auth/register \
-            -H 'Content-Type: application/json' -d '{"email":"ci@example.com","password":"secret123"}' > /dev/null
+          docker run -d --name app -p 8000:8000 -v doppel-data:/data doppelganger
+          call() { curl --fail --silent --show-error "$@"; }
+          wait_until_up() { call --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8000/api/health; }
+          wait_until_up
+          call http://127.0.0.1:8000/ | grep -q '<div id="root">'
+          TOKEN=$(call -X POST http://127.0.0.1:8000/api/auth/register -H 'Content-Type: application/json' \
+            -d '{"email":"ci@example.com","password":"secret123"}' | jq -r .token)
+          AUTH="Authorization: Bearer $TOKEN"
+          call -X POST -H "$AUTH" 'http://127.0.0.1:8000/api/demo/load?variant=bank' | jq -e '.imported == 347'
+          call -H "$AUTH" http://127.0.0.1:8000/api/dashboard | jq -e '.empty == false and (.insights.insights | length) > 0'
+          # A replacement container on the same volume keeps the data and still accepts the sign-in.
+          docker rm -f app
+          docker run -d --name app -p 8000:8000 -v doppel-data:/data doppelganger
+          wait_until_up
+          call -H "$AUTH" http://127.0.0.1:8000/api/transactions | jq -e '.total == 347'
       - if: failure()
         run: docker logs app

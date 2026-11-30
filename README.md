@@ -64,7 +64,7 @@ are lost when the container is replaced. Put the container behind HTTPS before r
 ## Tests and evaluation
 ```bash
 cd backend
-pytest -q                          # ingest, ML modules and API routes
+pytest -q                          # ingest, ML modules, API routes, awkward inputs and concurrent use
 python scripts/evaluate_ml.py      # measures each model against planted ground truth -> evaluation_results.json
 
 cd ../frontend
@@ -72,15 +72,21 @@ npm run build
 npx playwright install chromium    # first time only
 npm run test:e2e                   # browser tests against the real backend
 ```
-GitHub Actions runs all of these on every push to `main`, and also builds and starts the container.
+GitHub Actions runs all of these on every push to `main`. It also builds the container, imports the sample into
+it and checks that the data survives replacing the container.
 
 ## CSV format
 Needs a date and an amount. Everything else is optional.
 - Columns recognised (case-insensitive): Date; Description / Note / Narration; Amount, or Debit + Credit;
-  Income/Expense or Type; Category (used as training labels); Subcategory.
-- Dates: `2026-09-06` is read year-first; `06/09/2026` is read day-first (6 September).
+  Income/Expense or Type; Category (used as training labels); Subcategory. Units in brackets, such as
+  `Amount (INR)`, are ignored.
+- Dates: `2026-09-06` is read year-first; `06/09/2026` is read day-first (6 September). Times are ignored, and
+  rows dated before 1970 or after 2100 are skipped.
+- Amounts may be written like `₹1,234`, `Rs. 500` or `500/-`.
 - Amount sign: if any amounts are negative, negative = expense and positive = income. If all amounts are positive,
-  every row is an expense unless an Income/Expense column says otherwise.
+  every row is an expense. An Income/Expense, Type or Dr/Cr column overrides the sign when its values say which
+  way the money moved (values such as UPI or NEFT do not).
+- Files must be comma-separated, with the column names on the first line.
 - Maximum file size: 5 MB. Uploading the same file twice adds its rows twice unless **Replace existing
   transactions** is ticked.
 
